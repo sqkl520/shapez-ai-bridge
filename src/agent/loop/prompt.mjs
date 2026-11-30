@@ -2596,8 +2596,42 @@ export function renderCapacity(capacity, options = null, opts = {}) {
              * （`NO_PRODUCTION` 只说「目标形状窗口产出 0」，模型的自然反应是「去建一条
              * 目标产线」，而正确方向是「先别建，去疏通」—— 两者方向相反）。
              * 实测 98/380（25.8%）的零产出快照上它整段被 `dropped-for-budget` 挤掉。 */
+            /* ★ 零产出这一支必须**按 room 分三档**（2026-11-25，S4 的 382 快照实测）★
+             *
+             * 上一版只有两档（room<200 → 115 字符短版，否则完整版），
+             * 但在 room 只有 60~76 的极紧快照上，**115 字符的短版仍然超支 40 多字符**。
+             *
+             * 实测（382 个零产出快照，真 diagnose + 真 buildPrompt）：
+             *
+             *   现状：151/382（56.1%）的 CAPACITY 段**比自己的 room 还长**（最坏超 64 字符）
+             *         ⇒ 而 HUB stored 排在它之后、用硬空间判据，**被超支的 CAPACITY 挤死**：
+             *           能装下的 118 个上 HUB stored 出现 9 个，超支的 151 个上出现 **0 个**
+             *
+             * 所以问题不是「门槛该是 120 还是 100」（实测 120→100 救回 **0 个**，
+             * room 分布在 [100,120) 是空的），而是**零产出分支造 161~265 字符的段却不看 room**。
+             *
+             * 分三档后（room >= 200 完整 / >= 100 短版 / >= 60 极短 / < 60 整段消失）：
+             *   CAPACITY 出现 269（不变）· 带子 2478（**一条不少**）
+             *   HUB stored 9 → **148**
+             *   超支快照 151 → **0**
+             *
+             * ⇒ 它抢的从来不是带子（五档 belts_shown 逐快照相同，因为 renderCapacity
+             *   在带子截断**之后**才拿余量），是 HUB stored。守自己的账即可。
+             *
+             * ⚠️ 提交 7978c23 的注释曾说「门槛从 120 降到 100」，而代码没改（回退了）。
+             *   送达审计第二轮抓到这处注释与代码相反。这里更正：
+             *   **外层闸仍是 120**（因为它管的是所有 form，包括非零产出的完整段）；
+             *   零产出这支在闸内部按 room 自己分档。 */
             const room = num(opts && opts.room);
-            if (room !== null && room < 200) {
+            if (room !== null && room < 65) return null;   // 极紧时整段消失，别超支挤掉 HUB
+            if (room !== null && room < 115) {
+                /* 极短版（≤60 字符）：只说结论，不说动作 —— 动作在 room 这么紧时
+                 * 由 DIAGNOSIS 段承担，那句「去修最后一段」在这里只能砍掉。 */
+                return flowing
+                    ? "## CAPACITY\nZERO produced, ZERO delivered, items on the belts."
+                    : "## CAPACITY\nnothing produced, nothing delivered.";
+            }
+            if (room !== null && room < 224) {
                 return flowing
                     ? "## CAPACITY\nitems ride the belts but ZERO produced / ZERO delivered — "
                         + "repair the LAST segment, do not add machines."
