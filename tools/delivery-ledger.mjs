@@ -111,7 +111,7 @@ if (!GOAL) { console.error("✗ transcript 里没有 run_start.goal，无法重�
 
 const { buildPrompt } = await imp("src/agent/loop/prompt.mjs");
 const { buildHandles } = await imp("src/agent/loop/handles.mjs");
-const { candidatesFor } = await imp("src/agent/loop.mjs");
+const { candidatesFor, diagnose } = await imp("src/agent/loop.mjs");
 const { findObsoleteLines, findStoredObsolete } = await imp("src/agent/loop/obsolete.mjs");
 const { recipeForCached } = await imp("src/agent/loop/recipe.mjs");
 const { loadMemory, attemptsForGoal, worldKeyOf } = await imp("src/agent/loop/memory.mjs");
@@ -287,10 +287,39 @@ function rebuildPrompt(roundNo) {
     if (!diagRec || !propRec) return null;
     if (!obsLast) return { bundle: null, meta: { error: "没有 obs-last.json（run 可能 toDisplay 没落盘）" } };
 
-    const diagnoses = diagRec.data.diagnoses || [];
-    const candidates = propRec.data.candidates || candidatesFor(diagnoses);
+    /* ★ `--rediagnose`：用**当前代码**重算诊断，而不是照抄 transcript ★
+     *
+     * 这个工具的第一版有个**结构性盲区**（第二轮审计发现）：它从
+     * `diagRec.data.diagnoses` 读诊断 —— 那是**跑那个 run 时的旧代码**产出的。
+     * 所以它**永远无法验证一个 `semantic.mjs` 的改动是否送达**：
+     * 无论 dca5ae0 有没有填 `slot.role`，transcript 里的诊断都是旧的（无 slot），
+     * 重建出来的 prompt 里当然也没有 `@lower`。工具会报「未送达」，
+     * 而真相是「旧数据里没有，新代码会填」。
+     *
+     * 一个「投递审计」工具如果不能回答「我刚改的这行会不会送到」，
+     * 那它只审计了一半。所以加这个开关：给**同一份 obs**（run 末快照）
+     * 跑当前代码的 `diagnose()`，再用结果渲染。它回答的是
+     * 「**当前代码**在这份世界上会不会把这条送出去」，与 transcript 里的旧值对照。
+     *
+     * ⚠️ 局限（必须知道）：obs 是 run 末那一份，不是该轮的。
+     * 所以 `--rediagnose` 的结论对**最后一轮**成立，对更早的轮次是近似。 */
+    const rediagnose = has("--rediagnose");
     const handles = buildHandles(obsLast, itemsLast);
     const prior = reconstructPriorAttempts();
+    let diagnoses = diagRec.data.diagnoses || [];
+    let candidates = propRec.data.candidates || candidatesFor(diagnoses);
+    if (rediagnose) {
+        const obsRec = recs.filter(x => x.kind === "observe" && x.round === roundNo).pop();
+        const rtag = obsRec && obsRec.data && obsRec.data.recipe;
+        diagnoses = diagnose(obsLast, itemsLast, prodLast, null, GOAL, handles, {
+            recipe: reconstructRecipe(roundNo),
+            level: rtag && Number.isFinite(rtag.level) ? rtag.level : undefined,
+            production: prodLast,
+            report: null,
+            tickSincePrev: null,
+        });
+        candidates = candidatesFor(diagnoses);
+    }
 
     const budget0 = (runStart.data && runStart.data.budget) || {};
     const bundle = buildPrompt({
@@ -324,6 +353,9 @@ function rebuildPrompt(roundNo) {
             rebuilt_chars: bundle.system.length + bundle.user.length,
             prior_world_key: prior.wkey,
             prior_count: prior.list ? prior.list.length : null,
+            /* 本轮实际用于渲染的诊断（`--rediagnose` 时是**当前代码**现算的，
+               否则是 transcript 里的旧值）。`buildLedger` 的 `2b` 行用它判「.slot 在不在」。 */
+            diagnoses,
             approximations: [
                 "obs/items/production 用的是 run 末快照（transcript 不存逐轮快照）",
                 "priorAttempts 的 world key 用 attempts.json 里最新的 seed 近似（worldInfo 不在 transcript）",
@@ -372,7 +404,31 @@ function buildLedger(roundNo, bundle, diagnoseData) {
             },
         },
         {
-            key: "2. slotRoleAt -> {role,index} literal",
+            /* ★ 这一条是第二轮审计加的（dca5ae0）★
+             *
+             * 上一版工具**没有这一行** —— 它把「`{role:"..."}` 字面量」当成
+             * `slotRoleAt` 的送达证据，而那其实是 **BELTS 段 hub 端口的渲染**
+             * （`下游=H1.{role:"primary", index:1}`），与诊断的 `slot.role` 毫无关系。
+             * 两者恰好都是 `{role:` 开头，于是探针 100% 假阳性：
+             * dca5ae0 把它填上之后，工具仍然看不出差别（旧探针早就 ✓ 了）。
+             *
+             * `slot.role` 真正渲染的位置是 DIAGNOSIS **标题行**：
+             * `1. MACHINE_STARVED [L4/blocker]: C4 (stacker) @lower; expected ...`
+             * 所以探针必须是 ` @lower` / ` @upper` / ` @color` 这种**带 @ 的裸角色名**，
+             * 而且要限定在 `## DIAGNOSIS` 段内 —— 否则 BELTS 里的 `上游=...` 也可能误命中。 */
+            key: "2b. diag slot.role -> DIAGNOSIS title '@lower'",
+            in_diag_probes: ["\"slot\":{\"role\"", "\"slot\": {", "\"role\":\"lower\""],
+            in_prompt_probes: ["@lower", "@upper", "@color", "@primary"],
+            note: "渲染位 prompt.mjs 的 `@${d.slot.role}`（MACHINE_STARVED 等）；只算 DIAGNOSIS 段内的命中",
+            extra: () => {
+                const d = builtDiagnoses || [];
+                const withSlot = d.filter(x => x && x.slot && (x.slot.role || x.slot.index !== undefined));
+                return `本轮诊断带 .slot：${withSlot.length}/${d.length}`
+                    + (withSlot.length ? `（${withSlot.map(x => `${x.code}:@${x.slot.role ?? "slot"}`).join(", ")}）` : "");
+            },
+        },
+        {
+            key: "2. slotRoleAt -> {role,index} literal (BELTS hub port)",
             in_diag_probes: ["{role:", "role\":\""],
             in_prompt_probes: ["{role:\"", ".{role:"],
             note: "重名槽位渲染成 {role:\"x\", index:N}；单槽仍是裸 role",

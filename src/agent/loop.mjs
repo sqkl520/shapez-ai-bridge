@@ -49,7 +49,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 import { BUDGET, DIAG_CODES, MODES, RUN_DIR, RETRIEVAL_TABLE } from "./loop/constants.mjs";
-import { buildHandles, resolveHandle } from "./loop/handles.mjs";
+import { buildHandles, resolveHandle, bindNaming } from "./loop/handles.mjs";
 import { assertNoHumanCoords, resolveRefs, assertProvenance } from "./loop/coords.mjs";
 import { planToTxOps } from "./loop/planToTxOps.mjs";
 import { verifyRound, applyVerdict, buildUidMap, worldUidSetHash } from "./loop/verify.mjs";
@@ -958,15 +958,12 @@ export function diagnose(obs, items, production, report, goal, handles, ctx = {}
              *
              * 第一轮时 `report` 是 `null`（`diagnose()` 的第四个参数）。 */
             report: report || null,
-            /* ★ 距上一次 observe 过了多少游戏秒（2026-11-23，红队复测）★
+            /* ★ 这里曾有 `tickSincePrev`（红线复测 B4）—— 已随字段链一起删（2026-11-25）★
              *
-             * `ProductionAnalytics.update()` 只在
-             * `root.time.now() - lastAnalyticsSlice > 10` 时轮转（`production_analytics.js:129`）。
-             * 间隔 < 10 秒时窗口可能全是旧片 ⇒ `produced_total` 依然 `{}`，
-             * 而世界完全正常。红队实测 25% 的轮次间隔 < 10 秒。
-             *
-             * 诊断用它判统计窗口够不够老。 */
-            tickSincePrev: Number.isFinite(cx.tickSincePrev) ? cx.tickSincePrev : null,
+             * 它的唯一消费者 `WORLD_FROZEN` 已删；这一段传参链（`loop.mjs:969`
+             * 的 `ctx.tickSincePrev`）没有别的读者。删字段时把三个环节一并清掉 ——
+             * 只删生产端会留下一个「永远为 null 的参数」，那比留着更难查。 */
+            report: report || null,
         }));
         out.push(...semRes.kept);
         semanticDropped = semRes.n;
@@ -3101,6 +3098,10 @@ export async function runLoop(opts = {}) {
     /* ── 运行状态（全部随 run_end 落盘） ── */
     const st = {
         obs: null, items: null, production: null, handles: null,
+        /* ★ 句柄编号的跨轮命名上下文 ★
+         * 整次 run 一份：存活实体沿用旧句柄，删除不再让后面的名字平移。
+         * 首轮等价于名次编号（无旧名可沿用），之后才靠它保持稳定。 */
+        naming: {},
         lastReport: null, lastPlanSummary: null,
         lastTx: null, lastObs: null, lastItems: null, lastProduction: null,
         worldTouched: false, lastApplyRolledBack: false, lastSuccessfulRound: 0,
@@ -3131,12 +3132,15 @@ export async function runLoop(opts = {}) {
         runLog: [],
         rounds: 0,
         llmCalls: 0, txCount: 0, ticks: 0,
-        /** 上一次**轮首** observe 的 `obs.tick`（游戏秒）。
-         *  只由轮首那一行写，不受 verify / 撤销 / 收尾 obs 影响 ——
-         *  它回答的是「两次 observe 之间过了多少游戏秒」，
-         *  也就是 `ProductionAnalytics` 的统计窗口有没有轮转过一片。
-         *  供诊断判统计窗口够不够老。 */
-        obsTickLastSeen: null,
+        /* ★ `obsTickLastSeen` / `obsTickPrev` 已删（2026-11-25）★
+         *
+         * 它们是「两次 observe 之间过了多少游戏秒」的载体，唯一消费者是
+         * `WORLD_FROZEN`。诊断层从那之后**一次都没读过**（`semantic.mjs` /
+         * `structural.mjs` 的 `opts.tickSincePrev` 是 0 个读者）。
+         *
+         * 将来重做「统计窗口够不够老」时，**不要**指望从 `st.lastObs` 取 tick ——
+         * 它有三个写入点（轮首 / 撤销后重读 / verify 之后），会量到闲置间隔。
+         * 那时应当在这里重新加一个**只由轮首 observe 写**的字段。 */
         diagnoses: [],        /** fp → {count, actions:Set} */
         fpSeen: new Map(),
         /** 上一轮用过的宏（供「必须换动作」时从候选中剔除，以及机器判定是否照抄） */
@@ -3557,40 +3561,19 @@ export async function runLoop(opts = {}) {
                 break;
             }
             st.obs = ob.obs; st.items = ob.items; st.production = ob.production;
-            /* ★ 记录**上一次轮首 observe** 的 tick，供诊断判统计窗口够不够老★
+            /* ★ 这里曾写 `st.obsTickPrev` / `st.obsTickLastSeen` —— 已删（2026-11-25）★
              *
-             * ## 为什么不能用 `st.lastObs`（2026-11-24，回归审计 B4）
+             * 它们只服务于上面已删的 `tickSincePrev`（`WORLD_FROZEN` 的窗口年龄判据）。
+             * `WORLD_FROZEN` 删掉之后，两个字段只剩「互相赋值」，没有任何读者。
              *
-             * `st.lastObs` 有**三个**写入点：
-             *
-             *   loop.mjs:3621  轮首 observe
-             *   loop.mjs:3886  撤销后重读
-             *   loop.mjs:5183  **verify 之后** ← 这一行是关键
-             *
-             * 上一轮结束时代码写的是 `st.lastObs = afterObs`，所以从这里取到的旧 tick
-             * 是**上一轮 verify 结束**的时刻。而 verify 内部会 `step(2400)`（20 游戏秒），
-             * `checkBehavior` 还会再 extend 最多 2×2400。于是 `tickSincePrev` 量的是
-             * 「verify 结束 → 本轮 observe」的**闲置间隔**，不是 observe→observe。
-             *
-             * 实测（回归审计 `probe-obstickprev.mjs`）：
-             *
-             *   上一轮**有** apply（跑过 verify step）: n=945，p10 26.5s，<10s 的 0 个
-             *   ⇒ 残差(=gap−20s) < 10s 的有 **245 个（25.9%）**
-             *   ⇒ 而这 245 个里，**100% 都是真实死世界**（本轮诊断含 NO_PRODUCTION）
-             *
-             * 也就是说：verify 那 20 秒已经让统计窗口轮转了，我却把它当成「窗口没过期」，
-             * 于是**四分之一的死世界被自己的门槛挡掉了**。
-             *
-             * ## 修法：单独记一个只由「轮首 observe」写的字段
-             *
-             * `st.obsTickLastSeen` 只在本行（轮首 observe）更新，不受 verify / 撤销影响。
-             * 判据用游戏秒（`root.time.now()`，`game_time.js:152`），
-             * 与 `production_analytics.js:129` 的轮转条件同一个单位。 */
-            st.obsTickPrev = Number.isFinite(st.obsTickLastSeen) ? st.obsTickLastSeen : null;
-            st.obsTickLastSeen = (typeof ob.obs.tick === "number" && Number.isFinite(ob.obs.tick))
-                ? ob.obs.tick : null;
+             * 保留这条墓碑是因为那段**推理**仍然有价值（回归审计 B4）：
+             * `st.lastObs` 有三个写入点（轮首 / 撤销后重读 / **verify 之后**），
+             * 所以它不能用来量「两次 observe 之间过了多少」—— 那会量到
+             * 「verify 结束 → 本轮 observe」的闲置间隔。将来重做窗口判据时，
+             * 必须单独记一个**只由轮首 observe 写**的 tick，而不是复用 `st.lastObs`。 */
             st.lastObs = ob.obs; st.lastItems = ob.items; st.lastProduction = ob.production;
-            st.handles = buildHandles(ob.obs, ob.items);
+            bindNaming(ob.obs, st.naming);
+            st.handles = buildHandles(ob.obs, ob.items, st.naming);
 
             /* 世界身份只读一次（seed 不会在一次 run 里变）。读不到就 "unknown"，
                那仍然按 goal 分组，只是不能跨世界隔离 —— 附加能力，绝不阻塞 run。 */
@@ -3870,7 +3853,8 @@ export async function runLoop(opts = {}) {
                             st.healthNow = rh;
                             st.healthBefore = rh;          // ← 见上：它同样失效了
                             st.lastObs = ro;
-                            st.handles = buildHandles(ro, ri);
+                            bindNaming(ro, st.naming);
+                            st.handles = buildHandles(ro, ri, st.naming);
                             tl.push(`      撤销后 ${formatHealth(rh)}`);
                         } catch (e) {
                             tl.push(`      撤销后（读不到：${String(e && e.message ? e.message : e).slice(0, 60)}）`);
@@ -4015,20 +3999,22 @@ export async function runLoop(opts = {}) {
 
             let diagnoses = diagnose(ob.obs, ob.items, ob.production, st.lastReport, curGoal, st.handles, {
                 recipe: st.recipe,
-                /* ★ 距上一次 observe 过了多少**游戏秒** —— 诊断用它判统计窗口够不够老 ★
+                /* ★ 这里曾有 `tickSincePrev` —— 已删（2026-11-25）★
                  *
-                 * `ProductionAnalytics.update()` 只在
-                 * `root.time.now() - lastAnalyticsSlice > 10` 时轮转一片
-                 * （`production_analytics.js:129`）。所以**间隔 < 10 游戏秒**时，
-                 * 窗口里可能全是旧片、当前片刚被清空 ⇒ `produced_total` 依然是 `{}`。
+                 * 它算的是「距上一次 observe 过了多少游戏秒」，唯一的消费者是
+                 * `WORLD_FROZEN`（判统计窗口够不够老）。`WORLD_FROZEN` 在 `c63df17`
+                 * 删掉时，这条传参链原样留下：`st.obsTickLastSeen` → `ob.obs.tick - st.obsTickPrev`
+                 * → `ctx.tickSincePrev` → `semanticDiagnoses(opts.tickSincePrev)`，
+                 * 而 `semantic.mjs` / `structural.mjs` **一次都没读过它**。
                  *
-                 * 红队实测：2203 个 round-2..n 的 observe 间隔，
-                 * **p10 = 7.1 秒、25% 不到 10 秒**。用「第几轮」当判据会漏掉这 25%，
-                 * 于是活世界被报「整图零产出」（50/50 复现）。
+                 * 四个环节里中间两环在传一个没人读的值 —— `computed-but-never-delivered`
+                 * 的教科书形态。留着它的代价是：下一个人会以为诊断在用「窗口够不够老」，
+                 * 于是在别处复用它、或者相信某条判据已经考虑了预热期。
                  *
-                 * `st.obsTickPrev` 在每轮 observe 之后更新（见下面赋值处）。 */
-                tickSincePrev: (typeof ob.obs.tick === "number" && Number.isFinite(st.obsTickPrev))
-                    ? ob.obs.tick - st.obsTickPrev : null,
+                 * **时序发现本身没有作废**：`ProductionAnalytics` 不进存档、
+                 * `load_save` 后头 10 秒 `produced_total` 必空，这仍然是真的。
+                 * 将来若有人重做「窗口够不够老」的判据，从 `ob.obs.tick` 和
+                 * 上一轮记录的 tick 直接相减即可 —— 不需要预先算好放进 ctx。 */
             });
             /* 观测面的问题（items/production 不可用）与业务诊断并列；它们不导致 halt。 */
             for (const p of ob.problems) if (!diagnoses.some(d => d.code === p.code && d.layer === p.layer)) diagnoses.push(p);
@@ -5167,7 +5153,8 @@ export async function runLoop(opts = {}) {
             const afterObs = unwrapObs(await reader.obs({ max_entities: 50000, layer: "all", include_stats: true, include_resources: true, max_resources: 20000 }));
             st.obs = afterObs;
             st.lastObs = afterObs;          // ★ 必须更新：run_end.world_hash 要的是**最终**世界
-            st.handles = buildHandles(afterObs, null);
+            bindNaming(afterObs, st.naming);
+            st.handles = buildHandles(afterObs, null, st.naming);
             st.obsFresh = true;
 
             const checks = report.checks || [];

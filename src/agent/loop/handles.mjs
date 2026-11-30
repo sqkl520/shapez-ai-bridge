@@ -58,6 +58,25 @@ export const HANDLE_PREFIX = Object.freeze({
 });
 const FALLBACK_PREFIX = "X";
 
+/** obs 对象 → 命名上下文。让「同一轮的同一份 obs」无论从哪里重建表
+ *  （loop 轮首 / coords 复核 / verify）都拿到同一套编号。 */
+const NAMING_OF_OBS = new WeakMap();
+
+/** 把命名上下文绑定到这份 obs 上（loop 每轮轮首调用一次）。 */
+export function bindNaming(obs, ctx) {
+    if (obs && typeof obs === "object" && ctx && typeof ctx === "object") {
+        NAMING_OF_OBS.set(obs, ctx);
+        /* ★ 必须同时清掉 describeEntity 的表缓存 ★
+         * `cachedTable` 按 obs 缓存 `buildHandles(obs, items)` 的结果。若它在
+         * `bindNaming` **之前**被调用过（某个直接 `describeWorld(obs)` 的路径），
+         * 它会先缓存一张**名次表**；之后同一个 obs 再问就拿到旧表 ——
+         * 同一份 obs 出现两张句柄表，正是「跨轮指错对象」换了个入口。
+         * 一行删除比「记得按绑定分桶」可靠。 */
+        TABLE_CACHE.delete(obs);
+    }
+    return ctx;
+}
+
 /** @param {string} type */
 export function prefixOf(type) {
     return HANDLE_PREFIX[type] || FALLBACK_PREFIX;
@@ -167,18 +186,46 @@ export function obsHash(obs) {
  * @returns {{byHandle:Map<string,HandleEntry>, byUid:Map<number,string>, version:string,
  *            hubHandle:string|null, obsHash:string, tick:number|null, cellOf:Map<string,string>}}
  */
-export function buildHandles(obs, items = null) {
+export function buildHandles(obs, items = null, naming) {
     const ents = ((obs && obs.entities) || []).slice().sort(cmpEntity);
     const byHandle = new Map();
     const byUid = new Map();
     const cellOf = new Map();        // "x,y" → handle（footprint 内任何一格都能查到本实体）
     const counts = Object.create(null);
+    /* ★ 跨轮稳定编号（可选）★
+     *
+     * naming === undefined ⇒ 查该 obs 的绑定；没有绑定 ⇒ 名次编号（旧行为）。
+     * 名次编号下「同一份 obs ⇒ 同一张表」成立（单测与失败指纹依赖它的确定性），
+     * **但删除一个实体会让它后面所有同前缀实体的名次 −1** —— 句柄整体平移。
+     * 实测（删 3 条低 uid 带子）：178 个存活实体里 159 个（89.3%）改了名。
+     *
+     * 给了命名上下文 ⇒ 存活实体沿用已分配的句柄，新实体拿 next[p]++。
+     * 于是名字由「第一次见到它时分配」钉住，不随增删漂移。
+     * 名字仍然短（B164 而非 B10003）：分配器按前缀连续发号，与名次编号同长。 */
+    const bound = (naming === undefined && obs && typeof obs === "object") ? NAMING_OF_OBS.get(obs) : undefined;
+    const ctx = (naming && typeof naming === "object") ? naming
+        : (bound && typeof bound === "object" ? bound : null);
+    if (ctx) {
+        if (!(ctx.byUid instanceof Map)) ctx.byUid = new Map();
+        if (!ctx.next || typeof ctx.next !== "object") ctx.next = Object.create(null);
+    }
     let hubHandle = null;
 
     for (const e of ents) {
         const p = prefixOf(e.type);
-        counts[p] = (counts[p] || 0) + 1;
-        const handle = `${p}${counts[p]}`;
+        let handle;
+        if (ctx) {
+            const prev = ctx.byUid.get(e.uid);
+            if (typeof prev === "string" && prev[0] === p) handle = prev;
+            else {
+                ctx.next[p] = (ctx.next[p] || 0) + 1;
+                handle = `${p}${ctx.next[p]}`;
+                ctx.byUid.set(e.uid, handle);
+            }
+        } else {
+            counts[p] = (counts[p] || 0) + 1;
+            handle = `${p}${counts[p]}`;
+        }
         const fp = footprintCells(e);
         const rv = typeof e.rotation_variant === "number"
             ? e.rotation_variant

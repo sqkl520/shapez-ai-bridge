@@ -150,6 +150,50 @@ ok(l4.goal.requirement.shape === "RuRu----" && l5.goal.requirement.shape === "Cu
         shifted.slice(0, 10));
 }
 
+{
+    /* ★ 跨轮稳定性（**删** —— 这才是触发本轮那个 bug 的操作）★
+     *
+     * 上面那条只测了「加」。名次编号下：加法让新实体排到末尾，名次不变 ⇒ **恒真**；
+     * 只有**删除**才会让它后面所有同前缀实体的名次 −1 ⇒ 整体平移。
+     * 实测（HEAD，删 3 条低 uid 带子）：178 个存活实体里 **159 个（89.3%）**
+     * 的名字指向了别的实体 —— 而 `buildHandles` 每轮都重建
+     * （`loop.mjs` 的轮首 / 撤销后 / verify 后三处）。
+     *
+     * 判据要求 `buildHandles` 在**同一个命名上下文**里被连续调用 ——
+     * 这正是 loop 的做法（整次 run 一份 `st.naming`）。 */
+    const ctxA = {};
+    const before = buildHandles(l5, l5items, ctxA);
+    const beltsA = [...before.byHandle.values()].filter(e => e.type === "belt").sort((a, b) => a.uid - b.uid);
+    const kill = new Set(beltsA.slice(0, 3).map(e => e.uid));
+    const survivors = (l5.entities || []).filter(e => !kill.has(e.uid));
+    const after = buildHandles({ ...l5, entities: survivors }, l5items, ctxA);
+
+    const drifted = [];
+    for (const [h, e] of before.byHandle) {
+        if (kill.has(e.uid)) continue;
+        const h2 = after.byUid.get(e.uid);
+        if (h2 !== h) drifted.push(`${h}(uid${e.uid}) → ${h2}`);
+    }
+    ok(drifted.length === 0,
+        `删 3 条带子后，**存活**实体的句柄必须一个都不变（实得 ${drifted.length} 个移位：${drifted.slice(0, 5).join(", ")}）`,
+        drifted.slice(0, 10));
+
+    /* 对照：不带命名上下文（= 今天的名次编号）时，本判据**必然**失败。
+     * 这一条把「上面那条不是恒真」钉死：若有人把 naming 改回「总是名次」，上面会红；
+     * 若有人把 naming 改成「默认就持久化」，这里会红（确定性被破坏）。 */
+    const beforePlain = buildHandles(l5, l5items);
+    const afterPlain = buildHandles({ ...l5, entities: survivors }, l5items);
+    let driftPlain = 0;
+    for (const [h, e] of beforePlain.byHandle) {
+        if (kill.has(e.uid)) continue;
+        if (afterPlain.byUid.get(e.uid) !== h) driftPlain++;
+    }
+    ok(driftPlain > 0,
+        `对照：不带命名上下文时删除必然造成漂移（实得 ${driftPlain} 个）—— `
+        + `若为 0，说明「删」这个触发条件没有被真覆盖，上面那条是假绿`,
+        { driftPlain });
+}
+
 /* ═══════════ 3. resolveHandle ═══════════ */
 
 {

@@ -1060,8 +1060,22 @@ export function structuralDiagnoses(obs, items, goal, handles, opts = {}) {
             evidence: {
                 handles: [minerH, ...chainH].filter(Boolean),
                 uids: [minerUid],
-                /* 下游带子单列。`remove_run` 只作用于这一组；`remove_machine` 只作用于 `uids`。 */
-                chain_belt_uids: beltUids,
+                /* ★ 这里曾有 `chain_belt_uids: beltUids` —— 已删（2026-11-25）★
+                 *
+                 * 它造出来的意图是「`remove_run` 的选区」：把下游带子单列一组，
+                 * 让拆链时直接用这组 uid。但**那条连线从来没接上**：
+                 *   · `src/` 里 0 个消费者（`prompt.mjs` 不读它，`remove_run`
+                 *     的 `$uids` 是模型从卡片示例里抄句柄）；
+                 *   · 唯一「读到」它的是 2 条测试断言（它们断言的是这个字段自己的形状，
+                 *     不是任何下游行为）。
+                 *
+                 * 留着它的代价不是几个字节，而是**信息**:它让下一个人以为
+                 * 「拆链时会用这组 uid」。这正是 `computed-but-never-delivered`
+                 * 的招牌形态（算出来、写进 evidence、从没送到决策者眼前）。
+                 *
+                 * 它要表达的**事实**没有丢：带子句柄仍在 `handles` 里（`chainH`），
+                 * 条数仍在 `chain_belts`。要重新启用「自动选区」时，从 `handles`
+                 * 里取带子那几条即可 —— 那时请顺手给它写一个真正的消费者。 */
                 tier: tierOf(minerUid, [g.miner.x, g.miner.y]),
                 source: "miner",
                 barren_miner: true,

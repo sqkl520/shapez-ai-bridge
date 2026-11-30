@@ -648,7 +648,7 @@ function barrenPainterWorld({ painterLive }) {
 
 const barrenOf = ds => byCode(ds, "CHAIN_UNFED").filter(d => d.evidence && d.evidence.barren_miner === true);
 
-test("T-chain-1 ★ `uids` 只放矿机自己；下游带子单列在 `chain_belt_uids`", () => {
+test("T-chain-1 ★ `uids` 只放矿机自己；下游带子不许混进来（`chain_belt_uids` 已删）", () => {
     const w = barrenPainterWorld({ painterLive: true });
     const ds = structuralDiagnoses(w, null, "CbCbCbRb:CwCwCwCw", buildHandles(w, null), {});
     const g = barrenOf(ds);
@@ -656,12 +656,31 @@ test("T-chain-1 ★ `uids` 只放矿机自己；下游带子单列在 `chain_bel
     const d = g[0];
     assert.deepEqual(d.evidence.uids, [2],
         `★ uids 只许有矿机自己（remove_run 会照这个数组拆带子）：${JSON.stringify(d.evidence.uids)}`);
-    assert.deepEqual(d.evidence.chain_belt_uids, [3, 4, 5],
-        `★ 下游带子必须在独立字段里：${JSON.stringify(d.evidence.chain_belt_uids)}`);
+    /* ★ `chain_belt_uids` 于 2026-11-25 删除（0 消费者）★
+     *
+     * 这条断言从「下游带子在独立字段里」改成「那个字段不许回来」——
+     * 它是 `computed-but-never-delivered` 的形态：造了选区字段，却从没人用它做选区。
+     *
+     * 用 `"chain_belt_uids" in d.evidence` 而不是取值比较：字段若以 `undefined`
+     * 复活（比如 `chain_belt_uids: undefined`），取值比较会放过它。
+     * 缺夹具要 **fail 不能 skip**：断言的是「这个洞不许被重新挖开」。 */
+    assert.equal("chain_belt_uids" in d.evidence, false,
+        `★ chain_belt_uids 已删（0 消费者，造了选区却没人用），不许回来：${JSON.stringify(d.evidence.chain_belt_uids)}`);
+    /* 它要表达的**事实**没丢：条数在 `chain_belts`，带子句柄在 `handles` 里。 */
     assert.equal(d.evidence.chain_belts, 3);
-    /* 两组不许有任何交集 —— 混一组就是把这次的 bug 又写回来了。 */
-    const inter = d.evidence.uids.filter(u => d.evidence.chain_belt_uids.includes(u));
-    assert.deepEqual(inter, [], "uids 与 chain_belt_uids 不许有交集");
+    /* ⚠️ 不许写死 uid 数字（2026-11-25 修正）★
+     *
+     * 上一版断言「下游带子 3/4/5 必须在 handles 里」，而这个夹具的实体 uid
+     * 是 1..N 起的（`B1`/`B2`/`B3`）—— 写死数字的断言与夹具不同步，是**假红**。
+     *
+     * 改成按语义断言：handles 里除了矿机之外，剩下的必须全是带子句柄，
+     * 且数量等于 `chain_belts`。这样夹具换 uid 也不会误伤。 */
+    const beltHandles = d.evidence.handles.filter(h => /^B\d+$/.test(String(h)));
+    assert.equal(beltHandles.length, d.evidence.chain_belts,
+        `handles 里的带子句柄数必须等于 chain_belts（${d.evidence.chain_belts}）：${JSON.stringify(d.evidence.handles)}`);
+    /* 两类 uid 不许混进同一个数组 —— 混进去就是把 2026-11-15 的事故写回来。 */
+    assert.deepEqual(d.evidence.uids.filter(u => u !== 2), [],
+        `uids 里不许出现下游带子（只许矿机自己）：${JSON.stringify(d.evidence.uids)}`);
 });
 
 test("T-chain-2 ★ 末端是活着的 painter.color ⇒ 候选里不许出现 remove_run", () => {
@@ -766,8 +785,9 @@ test("T-chain-8 ★ 负例：那个槽已有**第二条**供料带 ⇒ 不算「
         `★ 有第二条供料时不许记进 live_chain_ends：${JSON.stringify(d.evidence.live_chain_ends)}`);
 });
 
-test("T-chain-7 ★ 确定性：同一份 obs 两次调用，chain_belt_uids / live_chain_ends 逐字节相同", () => {
-    /* 这两个字段会进 hint 文案；若 Map/Set 迭代序不稳，prompt 会抖动。 */
+test("T-chain-7 ★ 确定性：同一份 obs 两次调用，live_chain_ends 逐字节相同", () => {
+    /* 这个字段会进 hint 文案；若 Map/Set 迭代序不稳，prompt 会抖动。
+       （`chain_belt_uids` 已删，见 T-chain-1。） */
     const w = barrenPainterWorld({ painterLive: true });
     const h = buildHandles(w, null);
     const a = structuralDiagnoses(w, null, "CbCbCbRb:CwCwCwCw", h, {});
