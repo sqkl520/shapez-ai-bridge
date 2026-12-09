@@ -727,3 +727,209 @@ test("F1 接线：runLoop 走一遍，模型收到的 prompt 里真有 CAPACITY 
        走交付闸时这段数字不会渲染，所以只在非降级形态下要求。 */
     if (!/riding the belts|not running at all/.test(seg)) assert.match(seg, /supply 1\.8\/s/);
 });
+
+/* ═══════════════════ D1' 预算不变量：T1 的 BELTS 段尾不许挤掉已有信息 ═══════════════════ */
+
+/**
+ * 为什么 D1' 必须**注入冻结 recipe** 才能测
+ *
+ * `buildPrompt` 在不给 `recipe` 时会走 `recipeForCached`，那是**模块内 LRU + 可能 spawn
+ * solver**：同一份输入两次调用可能一次 `ok`、一次 `search-capped`，两臂的字符数就漂了，
+ * 而 `belts_shown` 是按剩余预算截出来的 —— 于是「加了一段之后少了几条带子」这件事
+ * 会被求解器的非确定性掩盖。D1' 的所有臂都喂**同一份**冻结 recipe，才可复现。
+ *
+ * 判据分两层：
+ *   D1'-a 冻结 recipe 后，D1 的那条 CAPACITY 不变量在 16 格上仍然成立；
+ *   D1'-b **新加的信息（S5 的后果/候选尾）在 5300（生产预算）下不许挤掉任何带子或 CAPACITY**。
+ *
+ * D1'-b 才是 T1 真正的代价面：实测这段尾巴 306 字符，在 tok=2800 的悬崖上会把
+ * `belts_shown` 从 12 砍到 7，并把 CAPACITY 整段挤出去。生产预算 5300 有余量，
+ * 这一条把「余量真的够」钉成可执行判据 —— 谁哪天又往那段加字，它会红。
+ */
+test("D1'-a 冻结 recipe 后 CAPACITY 不变量在 16 格上仍然成立（与 D1 同判据、去掉求解器噪声）", () => {
+    /* 与 D1 同一组 4 组预算 × 5 组诊断量，但 recipe 冻结 ⇒ 数字可复现。 */
+    const RECIPE = {
+        ok: true,
+        steps: [
+            { hash: "RuRuRuRu", op: "mine" },
+            { hash: "RuRu----", op: "cut", args: { half: "right" } },
+        ],
+    };
+    const mkDiags = n => [
+        { code: "NO_PRODUCTION", layer: "L4", severity: "blocker", subject: { handle: "H1" }, expected: { delivered: 70 }, observed: { delivered: 0 }, evidence: { handles: ["B7", "B8"] }, candidates: ["replace_run"] },
+        { code: "PROCESSOR_REQUIRED", layer: "L4", severity: "warn", subject: { handle: "C1" }, slot: { role: "left", index: 0 }, expected: { op: "cut" }, observed: {}, evidence: { handles: ["B69", "B70"] }, candidates: ["connect"] },
+        { code: "DEAD_END", layer: "L1", severity: "warn", subject: { handle: "B34" }, expected: {}, observed: {}, evidence: { handles: ["B34", "B35"] }, candidates: ["connect"] },
+        { code: "SLOT_STARVED", layer: "L2", severity: "warn", subject: { handle: "C1" }, expected: { fed: true }, observed: { fed: false }, evidence: { handles: ["B81", "B82"] }, candidates: ["connect"] },
+        { code: "FLOW_UNVERIFIED", layer: "L3", severity: "warn", subject: { handle: "B12" }, expected: {}, observed: {}, evidence: { handles: ["B12"] }, candidates: ["replace_run"] },
+    ].slice(0, n);
+
+    const withoutCapacity = { ...L4_LIVE, resources: [] };
+    let cases = 0;
+    for (const tok of [2800, 3000, 3400, 4000]) {
+        for (const n of [0, 1, 3, 5]) {
+            const over = {
+                diagnoses: mkDiags(n),
+                recipe: RECIPE,
+                budget: { rounds_left: 2, llm_calls_left: 3, tx_left: 2, prompt_tokens_max: tok },
+                production: { window_seconds: 60, produced_total: { RuRuRuRu: 120 }, delivered_per_sec: { "RuRu----": 0.05 } },
+            };
+            const base = { goal: L4_LIVE.goal.requirement.shape, candidates: ["replace_run", "connect", "trash_unused"], lastRound: null, ...over };
+            const withCap = buildPrompt({ ...base, obs: L4_LIVE, handles: tableOf(L4_LIVE) });
+            const noCap = buildPrompt({ ...base, obs: withoutCapacity, handles: tableOf(L4_LIVE) });
+            cases++;
+            assert.equal(withCap.blocks.belts_shown, noCap.blocks.belts_shown,
+                `tok=${tok} n=${n}: belts_shown ${noCap.blocks.belts_shown} → ${withCap.blocks.belts_shown}（不许变差）`);
+            assert.equal(noCap.blocks.s3_capacity, null, "对照组确实没有 CAPACITY（否则这条测试是空的）");
+        }
+    }
+    assert.equal(cases, 16);
+});
+
+test("D1'-b ★ T1 的 BELTS 段尾在生产预算下不许挤掉带子或 CAPACITY（5300 × 8 组诊断量）", async () => {
+    const { reorientedBelts } = await import("./verify.mjs");
+    const { indexOf, runEnd, accepts } = await import("./topology.mjs");
+    const { beltExit, DIRV } = await import("../../ai/belt-rules.mjs");
+    const RECIPE = {
+        ok: true,
+        steps: [
+            { hash: "RuRuRuRu", op: "mine" },
+            { hash: "RuRu----", op: "cut", args: { half: "right" } },
+        ],
+    };
+    /* 现算一条「改前真在喂机器、改后(+90°)落空」的带子 —— 不写死 uid，夹具换了也不会静默绿。 */
+    const isBelt = e => e && (e.type === "belt" || e.type === "underground_belt");
+    const rvOf = e => (typeof e.rotation_variant === "number" ? e.rotation_variant : e.code - 1);
+    const idx = indexOf(L4_LIVE);
+    let victim = null;
+    for (const b of L4_LIVE.entities.filter(isBelt)) {
+        const r = b.r | 0, rv = rvOf(b);
+        if (!(rv === 0 || rv === 1 || rv === 2)) continue;
+        const d0 = beltExit(rv, r), d1 = beltExit(rv, (r + 90) % 360);
+        const end0 = runEnd(idx, [b.x + DIRV[d0][0], b.y + DIRV[d0][1]], d0);
+        if (end0.kind === "empty" || end0.kind === "trash" || end0.kind === "cycle") continue;
+        if (end0.accepted !== true) continue;
+        const c1 = [b.x + DIRV[d1][0], b.y + DIRV[d1][1]];
+        const end1 = runEnd(idx, c1, d1);
+        if (end1.kind !== "empty" || accepts(idx, c1, d1).ok) continue;
+        victim = { b, r };
+        break;
+    }
+    assert.ok(victim, "前提：L4-live 夹具里必须有一条「改前喂机器、改后落空」的带子");
+    const after = structuredClone(L4_LIVE);
+    after.entities.find(e => e.uid === victim.b.uid).r = (victim.r + 90) % 360;
+    const reo = reorientedBelts(L4_LIVE, after, { handleTable: tableOf(after) });
+    assert.ok(reo.count >= 1, "前提：改向必须被报出来");
+    assert.equal(reo.items[0].consequence && reo.items[0].consequence.impact, "broke_feed",
+        `前提：这条必须是 broke_feed（它才会渲染出最长的那一档 lead），实得 `
+        + `${JSON.stringify(reo.items[0].consequence)}`);
+
+    const lastRoundWithTail = {
+        round: 1, calls: [], verify: { checks: [], codes: [] },
+        decision: "continue", belt_reorient: reo,
+    };
+    const mkDiags = n => [
+        { code: "NO_PRODUCTION", layer: "L4", severity: "blocker", subject: { handle: "H1" }, expected: { delivered: 70 }, observed: { delivered: 0 }, evidence: { handles: ["B7", "B8"] }, candidates: ["replace_run"] },
+        { code: "PROCESSOR_REQUIRED", layer: "L4", severity: "warn", subject: { handle: "C1" }, slot: { role: "left", index: 0 }, expected: { op: "cut" }, observed: {}, evidence: { handles: ["B69", "B70"] }, candidates: ["connect"] },
+        { code: "DEAD_END", layer: "L1", severity: "warn", subject: { handle: "B34" }, expected: {}, observed: {}, evidence: { handles: ["B34", "B35"] }, candidates: ["connect"] },
+        { code: "SLOT_STARVED", layer: "L2", severity: "warn", subject: { handle: "C1" }, expected: { fed: true }, observed: { fed: false }, evidence: { handles: ["B81", "B82"] }, candidates: ["connect"] },
+        { code: "FLOW_UNVERIFIED", layer: "L3", severity: "warn", subject: { handle: "B12" }, expected: {}, observed: {}, evidence: { handles: ["B12"] }, candidates: ["replace_run"] },
+        { code: "ORPHAN_MACHINES", layer: "L4", severity: "warn", subject: { handle: "C2" }, expected: {}, observed: {}, evidence: { handles: ["B2", "B3"] }, candidates: ["connect"] },
+        { code: "TRASH_OVERGROWN", layer: "L2", severity: "warn", subject: { handle: "T1" }, expected: {}, observed: {}, evidence: { handles: ["B4"] }, candidates: ["trash_unused"] },
+        { code: "HUB_INLET_THIN", layer: "L4", severity: "warn", subject: { handle: "H1" }, expected: {}, observed: {}, evidence: { handles: ["B5", "B6"] }, candidates: ["connect"] },
+    ];
+
+    let tailChars = null;
+    for (const n of [0, 1, 2, 3, 4, 5, 6, 8]) {
+        const over = {
+            diagnoses: mkDiags(n),
+            recipe: RECIPE,
+            /* 生产预算：loop.mjs:4373 传的就是 5300。 */
+            budget: { rounds_left: 2, llm_calls_left: 3, tx_left: 2, prompt_tokens_max: 5300 },
+            production: { window_seconds: 60, produced_total: { RuRuRuRu: 120 }, delivered_per_sec: { "RuRu----": 0.05 } },
+        };
+        const base = {
+            goal: L4_LIVE.goal.requirement.shape, obs: L4_LIVE, handles: tableOf(L4_LIVE),
+            candidates: ["replace_run", "connect", "trash_unused"], ...over,
+        };
+        const noTail = buildPrompt({ ...base, lastRound: null });
+        const withTail = buildPrompt({ ...base, lastRound: lastRoundWithTail });
+
+        /* ① 尾巴真的出现了（否则这条测试是空的） */
+        assert.match(withTail.blocks.S5, /reoriented belts/,
+            `n=${n}: 尾巴没渲染出来，这条断言就是空的。实际 S5 = ${JSON.stringify(withTail.blocks.S5)}`);
+        assert.match(withTail.blocks.S5, /candidates: replace_run\{building:"belt"/,
+            `n=${n}: 尾巴里必须有候选宏。实际：${withTail.blocks.S5}`);
+        assert.doesNotMatch(noTail.blocks.S5, /reoriented belts/,
+            `n=${n}: 对照组里不该有这一段`);
+
+        /* ② 带子名额一条都不许少 */
+        assert.equal(withTail.blocks.belts_shown, noTail.blocks.belts_shown,
+            `n=${n}: 加尾巴后 belts_shown ${noTail.blocks.belts_shown} → ${withTail.blocks.belts_shown}（不许变差）`);
+        assert.equal(withTail.blocks.trimmed_belts, noTail.blocks.trimmed_belts,
+            `n=${n}: 加尾巴后 trimmed_belts ${noTail.blocks.trimmed_belts} → ${withTail.blocks.trimmed_belts}`);
+        /* ③ CAPACITY 不许被这段挤掉（这是 T1 在 6190 上真实付出的代价，生产预算下必须守住） */
+        assert.ok(withTail.blocks.s3_capacity,
+            `n=${n}: 5300 档 CAPACITY 被挤掉了（capacity_unavailable=${withTail.blocks.capacity_unavailable}）`);
+        /* ④ 不许把整轮顶成 over budget */
+        assert.equal(withTail.blocks.over_token_budget, noTail.blocks.over_token_budget,
+            `n=${n}: 尾巴翻转了 over_token_budget（${noTail.blocks.over_token_budget} → ${withTail.blocks.over_token_budget}）`);
+        /* ⑤ 硬上限 */
+        assert.ok(withTail.blocks.chars < 24000,
+            `n=${n}: 总字符 ${withTail.blocks.chars} 顶到 in_chars_max=24000`);
+
+        if (tailChars === null) tailChars = withTail.blocks.chars - noTail.blocks.chars;
+    }
+    /* ⑥ 尾巴的成本必须有界：实测 306 字符（1 条改向 + 三档 lead + 候选）。
+       给 400 的余量：哪天有人往这段加字，超过这个量级就会红。 */
+    assert.ok(tailChars > 0 && tailChars <= 400,
+        `S5 段尾的成本应当是 1..400 字符（实测 306），实得 ${tailChars}`);
+});
+
+test("D1'-c ★ 尾巴不许把「没断供」写成「断供」，也不许在无 consequence 时编造（渲染层反回归）", () => {
+    /* D1'-b 守的是预算；这条守的是**语义**：同一段尾巴在有没有 consequence 时
+       必须分开档，且都不许出现不存在的数字/句柄。这是 `computed-but-never-delivered`
+       的镜像 —— 数据算了但送错，比没送更难发现。 */
+    const mk = (reo) => buildPrompt({
+        goal: L4_LIVE.goal.requirement.shape, obs: L4_LIVE, handles: tableOf(L4_LIVE),
+        diagnoses: [], candidates: ["connect"],
+        budget: { in_chars_max: 24000, prompt_tokens_max: 5300 },
+        recipe: { ok: true, steps: [{ hash: "RuRuRuRu", op: "mine" }] },
+        lastRound: reo === null ? null : {
+            round: 1, calls: [], verify: { checks: [], codes: [] },
+            decision: "continue", belt_reorient: reo,
+        },
+    });
+    const item = (impact) => ({
+        uid: 4242, handle: "B4242", x: 0, y: 0,
+        before: { r: 0, rv: 0 }, after: { r: 90, rv: 0 },
+        entry: { before: "bottom", after: "left" }, exit: { before: "top", after: "right" },
+        consequence: {
+            before: { kind: "machine", handle: "C1", uid: 7, hops: 3, accepted: true },
+            after: impact === "broke_feed"
+                ? { kind: "empty", handle: null, uid: null, hops: 0, accepted: false }
+                : { kind: "machine", handle: "C1", uid: 7, hops: 3, accepted: true },
+            impact,
+        },
+    });
+
+    const broke = mk({ count: 1, truncated: false, items: [item("broke_feed")] });
+    assert.match(broke.blocks.S5, /a fed line is now a dead-end = you broke it/,
+        `broke_feed 必须走指控档。实际：${broke.blocks.S5}`);
+
+    const intact = mk({ count: 1, truncated: false, items: [item("no_change")] });
+    assert.doesNotMatch(intact.blocks.S5, /you broke it/,
+        `no_change 不许被指控（「一律说 broke」是谎话）。实际：${intact.blocks.S5}`);
+    assert.match(intact.blocks.S5, /no feed lost; restore the old direction with:/,
+        `no_change 必须走中性档。实际：${intact.blocks.S5}`);
+
+    const unknown = mk({
+        count: 1, truncated: false,
+        items: [{ ...item("unknown"), consequence: { before: item("broke_feed").consequence.before, after: null, impact: "unknown" } }],
+    });
+    assert.match(unknown.blocks.S5, /could not be traced|check it before acting/,
+        `unknown 必须单列一档说「算不出来」。实际：${unknown.blocks.S5}`);
+    assert.doesNotMatch(unknown.blocks.S5, /you broke it/,
+        `unknown 不许被指控。实际：${unknown.blocks.S5}`);
+    assert.doesNotMatch(unknown.blocks.S5, /no feed lost/,
+        `unknown 也不许说「没丢供给」（那同样是猜）。实际：${unknown.blocks.S5}`);
+});

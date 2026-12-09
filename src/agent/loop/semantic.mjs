@@ -3571,7 +3571,40 @@ export function semanticDiagnoses(obs, items, goal, handles, opts = {}) {
                  * `color` 槽只能吃颜料，`shape`/`primary` 吃形状。
                  * 第一版没带，下游只能用纯几何筛源头，于是给 `color` 槽
                  * 推荐了一台 cutter（最近的，但产物是形状，接上去一点用没有）。 */
-                const fed = ins.map(i => ({ cell: i.cell, ok: cellHasCargo(i.cell), role: i.role || "" }));
+                /* ★ 这一格上是什么形态 —— hint 分句、feed_sources 置空的**共同**依据 ★
+                 *
+                 * `cellHasCargo` 已经算出「这格有没有料」，但没有留下「这格上有没有带子」。
+                 * 而这两种缺料**修法正好相反**：
+                 *
+                 *   空格   ⇒ `connect` 铺一条进来，宏会成功；
+                 *   有带子 ⇒ 裸 `connect` **必被拒** —— `connect.mjs` 的 `portFedKind`
+                 *            （:1942-1949）只看几何（`beltExit === OPP[face]`），不看带子上
+                 *            有没有货，于是该端口被判成「已供料」，全丢完就报
+                 *            `target_already_fed`（connect.mjs:1310）。
+                 *
+                 * 实测（573 个落盘快照 / 561 个触发 run，2026-11-25）：
+                 *   · 全缺料槽 771 空格 / 555 带子 / 0 隧道 / 0 机对机；
+                 *   · 555 个带子槽上 `portFedKind` **555/555 为真** —— 裸 connect 一个都过不去；
+                 *   · 带子槽所在的 45 个 run 里，feed_sources 的候选**45/45 全部失败**
+                 *     （裸 connect：45 个 run 的首个候选 45 次 target_already_fed、
+                 *      9 个 run 压根没有候选；全候选 73 次 target_already_fed + 31 次
+                 *      ambiguous_port）；换成空格槽的 503 个 run，候选**503/503 全部成功**。
+                 *   · 加 `opts.rebind:true` 后带子槽这边 71/102 能落地 —— 所以不能劝退
+                 *     `connect` 本身，要劝退的是**不带 rebind 的那一次**。
+                 *
+                 * ⚠️ 口径必须与 `connect` 一致：`portFedKind` 只认 `type === "belt"`，
+                 *    **不认** `underground_belt`（隧道有自己的 acceptor 规则）。这里照抄它，
+                 *    不自行放宽 —— 语料上 555/555 都是 `belt`，放宽今天不会咬人，
+                 *    但会让判据和宏在隧道形态上分叉（`port-occupancy-must-match-connect` 的形态）。 */
+                const fed = ins.map(i => {
+                    const rec = at(idx, i.cell);
+                    return {
+                        cell: i.cell,
+                        ok: cellHasCargo(i.cell),
+                        role: i.role || "",
+                        belt: !!rec && rec.type === "belt",
+                    };
+                });
                 const nFed = fed.filter(f => f.ok).length;
                 /* 只报「部分缺料」：全空交给 CHAIN_UNFED，全满不该报 */
                 if (nFed > 0 && nFed < fed.length) {
@@ -3715,6 +3748,18 @@ export function semanticDiagnoses(obs, items, goal, handles, opts = {}) {
                    用外层变量而不是改 IIFE 返回类型 —— 那个返回值已经被
                    `slice(0,3)` 定形，动它会牵动渲染侧。 */
                 let feedColor = null;
+                /* ★ feed_sources 为什么被整段置空（只有「全部候选都过不了预演」才非空）★
+                 *
+                 * `{reason, rejected, fail_codes}`：
+                 *   · `reason`: "slot_has_belt_no_cargo" | "all_sources_rejected"
+                 *     —— **渲染侧必须读它**，否则「空格槽」上也会印出
+                 *     「这一口已有带子」，对模型说一句假话（红队实测 7 种取值
+                 *     输出逐字相同的句子，reason 变死字段）。
+                 *   · `rejected`: 被预演拒掉的候选条数。
+                 *   · `fail_codes`: 失败码直方图，**只进 evidence 不渲染** ——
+                 *     45 个 blocked run 里最紧的一份只剩 52 字符预算，
+                 *     渲染它会掉进降级链开始砍带子。 */
+                let feedSourcesBlocked = null;
                 const feedSources = (() => {
                     try {
                         const target = starved[0];
@@ -3902,8 +3947,21 @@ export function semanticDiagnoses(obs, items, goal, handles, opts = {}) {
                                         ? res.changed.removed_uids.length : 0;
                                     const c = res.consequences;
                                     r.disconnect = c && Array.isArray(c.would_disconnect) ? c.would_disconnect.length : null;
+                                } else {
+                                    /* ★ 失败也要记下来 —— 只记成功等于把失败丢掉 ★
+                                     *
+                                     * 旧实现只在 `res.ok` 时写字段，于是「预演失败」与
+                                     * 「还没试」在数据结构上完全一样。而两者的修法相反：
+                                     * 前者说明这条建议**必然失败**，绝不能送进 prompt
+                                     * （实测 fe21 送了 3 条，3 条全挂）。
+                                     *
+                                     * 抛异常也必须算失败：`catch` 里如果什么都不写，
+                                     * `rows.filter(r => !r.fail)` 会把「算不出来」当成
+                                     * 「能落地」发出去，并且让「全部失败」的闸门数不齐
+                                     * （`unlandable.length !== rows.length`）。 */
+                                    r.fail = (res && res.error && res.error.code) || "unknown";
                                 }
-                            } catch { /* 单台算不出来不影响其它 */ }
+                            } catch { r.fail = "threw"; /* 单台算不出来不影响其它 */ }
                         }
                         const ranked = rows.slice().sort((a, b) => {
                             const ca = typeof a.cut === "number" ? a.cut : 99;
@@ -3963,7 +4021,67 @@ export function semanticDiagnoses(obs, items, goal, handles, opts = {}) {
                                 must_mix: mustMix,
                             };
                         }
-                        return rows.filter(r => r.handle).slice(0, 3);
+                        /* ★ 预演失败的候选一条都不许送出去 ★
+                         *
+                         * 位置必须在**所有排序之后、截断之前**：
+                         *   · 排序里 `mustMix` 那一档排在 `disconnect` 之前，一台预演失败的
+                         *     mixer 能靠它抢到第 1 名（fe21 实测：C8 就是 mustMix，排第 1，
+                         *     而它 `target_already_fed`）—— 光「沉底」不够，必须剔除；
+                         *   · 但剔除必须在排序之后，否则「失败但 cut=0、d=0」的假最优
+                         *     会被重新排上来。
+                         * ⚠️ 不要放到上面 `ranked` / `topN` 那里 —— 那两个变量算出来从未被读
+                         *    （全文件 `topN` 只有 1 处引用，就是它自己的声明），是死代码。
+                         *
+                         * 全部失败 ⇒ 置空并带出原因；部分失败 ⇒ 只删失败那几条。
+                         * 实测分布（561 个触发 run）：502 次零失败、45 次**全**失败、
+                         * 1 次部分失败（r-20261113151029-4c63，9/33 失败，且那 9 条本来
+                         * 就没进前 3 ⇒ 改后逐字节相同）。 */
+                        const unlandable = rows.filter(r => r.fail);
+                        /* ★ 闸门分两档，**零候选只在带子槽上算 blocked**（2026-11-25）★
+                         *
+                         * 第一版写 `rows.length && unlandable.length === rows.length`，
+                         * 于是「**一个候选都没有**」（`rows.length === 0`）静默溜过去：
+                         * 既不置 `feed_sources_blocked`，又返回 `[]` ⇒ 渲染侧两个分支都假
+                         * ⇒ `feed_color` 也不再打印。全语料实测（561 个 MACHINE_STARVED）：
+                         * **54 个带子槽 run 的 `feed_sources` 全部为空**，而
+                         * `feed_sources_blocked` 54 个全为 null —— 一个都没被置上，
+                         * 其中 26 个带 `feed_color`（目标要的颜色地图上没有矿）。
+                         *
+                         * ⚠️ 但第二版把「零候选」**不分槽形**并进来，制造了新的假话：
+                         * 空格槽上零候选时打印 `every candidate source failed the preflight`
+                         * —— 可**一次预演都没跑过**（`rejected: 0`），而且同一行里
+                         * hint 还在说「`connect` 到它的 color 口」、`candidates` 还列着
+                         * `connect`。那是本仓库栽过的 48ca 那类自相矛盾。
+                         * 全语料正好 4 个这种 run（都是 `CpCpCpCp` / 缺 `color`，
+                         * 地图上**没有 purple 矿** ⇒ 没有任何机器能产它 ⇒ 零候选是**正确**结论，
+                         * 不是故障）。
+                         *
+                         * 所以：
+                         *   · 零候选 **+ 带子槽** ⇒ blocked(`slot_has_belt_no_cargo`, 0)
+                         *     —— 这是真的「没有可用接法」，且 hint 那一支本来就不让 connect；
+                         *   · 零候选 **+ 空格槽** ⇒ **不置** blocked：这里没有任何失败可报，
+                         *     「没有源头」这件事由 `feed_color` / GOAL 段的
+                         *     `1 of them have NO ore here` 独立送达（4/4 已实测），
+                         *     再叠一句「全部候选都失败了」只会是假话。
+                         *   · 有候选且全失败 ⇒ blocked，原因按格上有没有带子分档。 */
+                        const missRec = at(ixd, missCell);
+                        const missCellIsBelt = !!(missRec && missRec.type === "belt");
+                        const allTriedFailed = rows.length > 0 && unlandable.length === rows.length;
+                        const noneAtAllOnBelt = rows.length === 0 && missCellIsBelt;
+                        if (allTriedFailed || noneAtAllOnBelt) {
+                            feedSourcesBlocked = {
+                                reason: missCellIsBelt
+                                    ? "slot_has_belt_no_cargo"
+                                    : "all_sources_rejected",
+                                rejected: rows.length,
+                                fail_codes: unlandable.reduce((acc, r) => {
+                                    acc[r.fail] = (acc[r.fail] || 0) + 1;
+                                    return acc;
+                                }, {}),
+                            };
+                            return [];
+                        }
+                        return rows.filter(r => r.handle && !r.fail).slice(0, 3);
                     } catch { return []; }
                 })();
                 /* ★ 缺的槽名，在 hint 里直接写出来（2026-11-25）★
@@ -3973,6 +4091,24 @@ export function semanticDiagnoses(obs, items, goal, handles, opts = {}) {
                  * 这里算一次，供 `slot` / `hint` 两处共用。 */
                 const worstMissRoles = worst.fed.filter(f => !f.ok).map(f => f.role || "").filter(Boolean);
                 const missRole = worstMissRoles[0] || "";
+                /* ★ 被点名的那个槽上是不是**已经有带子** —— hint 分句的唯一判据 ★
+                 *
+                 * 缺料那口是空格时，旧的「`connect` 到它的 x 口」是对的；格上已有带子时，
+                 * 裸 `connect` 会先把该端口判成「已供料」丢掉（`portFedKind`，connect.mjs:1942），
+                 * 全丢完就报 `target_already_fed`（connect.mjs:1310）—— 一次都不可能落地。
+                 *
+                 * ⚠️ 判据必须是**被点名的那一个槽**（`worstMissRoles[0]` 对应的 fed 项），
+                 *    不能写成「任一缺料槽上有带子」。0/2 机器上两个槽常混着（一个空格、
+                 *    一个有带子），而只有空格那个接得进去 —— 按「任一」判会把一个
+                 *    本来能成的动作劝退掉。语料上 561 个 run 恰好每个只缺一口
+                 *    （multiMiss = 0），所以今天两者等价；取「被点名的那一个」是为了
+                 *    将来多槽同时缺料时仍然正确。
+                 *
+                 * 用「全部缺料槽都有带子」`every` 也等价于前者（同上），但同样依赖
+                 * 「只缺一口」这个语料事实。显式按被点名的槽判，两个前提都不需要。 */
+                const worstMissing = worst.fed.filter(f => !f.ok);
+                const namedMiss = worstMissing.find(f => (f.role || "") === missRole) || worstMissing[0] || null;
+                const missOnBelt = !!(namedMiss && namedMiss.belt);
                 out.push({
                     code: "MACHINE_STARVED",
                     layer: "L4",
@@ -3987,11 +4123,13 @@ export function semanticDiagnoses(obs, items, goal, handles, opts = {}) {
                      * 实测 77:0（模型全选 `upper`，一次都没选对）——
                      * **不写角色名，它只能猜，而它 100% 猜错。**
                      * 对照：历史上 `SLOT_STARVED` 明说「lower 空着」时，模型立刻写
-                     * `port:"lower"` 并落地。⇒ 它会读角色名，问题是没给。 */
-                    slot: (() => {
-                        const miss = worst.fed.filter(f => !f.ok);
-                        return miss.length ? { role: miss[0].role || null } : undefined;
-                    })(),
+                     * `port:"lower"` 并落地。⇒ 它会读角色名，问题是没给。
+                     *
+                     * ⚠️ 必须用 `namedMiss`，不能临时再取一次 `fed.filter(ok). [0]`：
+                     *    那一次取的和 `hint` 用的不是同一个槽，多槽同时缺料时
+                     *    标题行会说 `@lower` 而 hint 说 `upper` —— 同一个诊断里两句话
+                     *    各指一个槽，比不写更难查。 */
+                    slot: namedMiss ? { role: namedMiss.role || null } : undefined,
                     expected: `每台多输入机器（${[...MULTI_IN].join("/")}）的每个输入槽都有货`,
                     observed: `${starved.length} 台机器缺进料：${detail}`,
                     evidence: {
@@ -4008,18 +4146,46 @@ export function semanticDiagnoses(obs, items, goal, handles, opts = {}) {
                              *
                              * 见上面 `detail` 那段的长注释：77:0 的实测证明
                              * **不写角色名，模型只能猜，而它 100% 猜错。** */
-                            missing: s.fed.filter(f => !f.ok).map(f => ({ role: f.role || null })),
+                            missing: s.fed.filter(f => !f.ok).map(f => ({ role: f.role || null, on_belt: !!f.belt })),
                         })),
                         /* 可行源头：最近、且输出口空闲的 3 台。
                            渲染在 `renderDiagnoses` 里，带 `from:` 前缀。 */
                         feed_sources: feedSources,
+                        /* ★ 候选为什么被整段置空 —— 必须真的送到渲染侧 ★
+                         *
+                         * 这个字段曾经在 `feedSources` 的 IIFE 里被算出来、赋给外层
+                         * `feedSourcesBlocked`，然后**再没有第二个读者**：
+                         * `evidence` 里根本没有这一行。渲染侧 `prompt.mjs` 那个
+                         * `ev.feed_sources_blocked` 分支因此永远为假，`feed_sources: []`
+                         * 就只剩「零建议」—— 51 个 run（54 个带子槽里 51 个）
+                         * 连一句话都没有。
+                         *
+                         * 这是本仓库记过三次的同一类缺陷（`computed-but-never-delivered`）：
+                         * 算出来 ≠ 送到决策者眼前。单测全绿、真机无效。
+                         * 现在把它接上，并且 `prompt.mjs` 那条分支**按 `reason` 分档**，
+                         * 不会在空格槽上说「这一口已有带子」。 */
+                        feed_sources_blocked: feedSourcesBlocked,
                         /* 目标要哪些颜色、地图上有哪些、哪些必须靠合成。
                          * 真机实测：缺这一条时模型拉了绿矿，产出上一关的形状。 */
                         feed_color: feedColor,
                         note: "a multi-input machine that gets only some of its inputs never fires; "
                             + "everything upstream of it backs up and freezes",
                     },
-                    candidates: ["connect", "insert_machine"],
+                    /* ★ `candidates` 不许与 hint 打架 ★
+                     *
+                     * 旧版无条件给 `["connect", "insert_machine"]`。而带子槽那一支的 hint
+                     * 现在说的是「裸 `connect` 到这个口会被拒」—— 同一行里
+                     * 「`candidates connect,insert_machine`」与「别裸 connect」并存，
+                     * 正是本仓库已经栽过一次的那类自相矛盾
+                     * （见本文件上方 2448-2452 记着的 48ca 事故：
+                     * hint 前半段说来起点补、后半段说 connect 到 index:0，
+                     * 模型选了更具体的那句，三轮全撞 `target_already_fed`）。
+                     *
+                     * 带子槽时不列 `connect`：那条路要么改源头、要么给 `connect` 加
+                     * `opts.rebind:true`（rebind 是 `connect` 的 opts，不是另一个宏，
+                     * 所以它写在 hint 里而不列在这里）。
+                     * 空格槽一支**逐字节不变** —— 对那一支旧指令是对的。 */
+                    candidates: missOnBelt ? ["insert_machine"] : ["connect", "insert_machine"],
                     /* ★ 文案去掉自相矛盾，并给出「从哪一端开始」（2026-11-21）★
                      *
                      * 旧版同时说「最典型的是 painter（扫描顺序第一个）」
@@ -4060,7 +4226,45 @@ export function semanticDiagnoses(obs, items, goal, handles, opts = {}) {
                     hint: `**${starved.length} 台机器只吃到一半的料，永远不会产出**，整条链会一起冻死。`
                         + `**从 ${worst.m.type}#${worst.m.uid}（句柄 ${handleOf(handles, worst.m.uid) || "?"}）开始**`
                         + (missRole ? `—— 缺的是 \`${missRole}\` 槽（不是别的槽）。` : `—— 它是这条链的根。`)
-                        + `把这一路接上：\`connect\` 到它的 \`${missRole || "缺料"}\` 口；源头不存在就 \`insert_machine\`。`
+                        /* ★ 断点在哪一头，取决于缺料那一口上有没有带子 ★
+                         *
+                         * 旧文案无条件说「把这一路接上：`connect` 到它的 x 口」。
+                         * 缺料槽上**已经压着一条带子**时，这句话是一条**注定失败**的指令：
+                         * `connect` 的 `portFedKind`（connect.mjs:1942）只看几何
+                         * —— 带子是不是朝本口喷 —— 不知道带子上有没有货，于是把端口
+                         * 判成「已供料」丢掉，全丢完就报 `target_already_fed`（connect.mjs:1310）。
+                         * 实测 573 个快照：带子槽所在的 45 个 run，候选 45/45 全部失败；
+                         * 空格槽的 503 个 run，候选 503/503 全部成功。
+                         *
+                         * ★ 但不能只说「别 connect」★
+                         *
+                         * 同一个宏带 `opts.rebind:true` 时，带子槽这边 102 次里 **71 次能落地**
+                         * （45 个 run 的首个候选全部可救）。所以真正错的是「不带 rebind 的那一次」，
+                         * 不是 `connect` 这个宏。代价必须一起说：落地那 71 次绝大多数带
+                         * `would_disconnect > 0`（换掉旧线，旧线那头会断）。
+                         *
+                         * 措辞纪律（都是实测换来的）：
+                         *   ① 不出现坐标 —— `sanitize()` 会打成 `<coord>`，白占额度；
+                         *   ② 不用「上游」—— 中文模型会与 stacker 的 `upper` 槽混淆
+                         *      （`.findings/C4-UPPER-WALL-2026-11-25.md`：83 次提案 77 次 upper、
+                         *      lower 0 次），所以只说「源头」；
+                         *   ③ 判定在前、回退在后：万一被 180 字符闸门截断，也只丢回退。
+                         *
+                         * ★ 必须点名失败码 `target_already_fed`（2026-11-25，验收测试逼出来的）★
+                         *
+                         * 第一版只说「硬接要 `opts.rebind:true`」，没说是**被什么拒的**。
+                         * 模型读到「能硬接」最自然的动作是换一个 port 或换一台源头再试
+                         * —— 而真正的病灶是「这条带子上没货」，换 port 一次都不会成。
+                         * 失败码是**可执行的诊断**，不是吓唬：它直接排除了「再 connect 一次」
+                         * 这一整类动作。
+                         *
+                         * 长度：这句 75 字符（旧句 55，第一版 57）。**全 54 个带子 run 实测**：
+                         * 最长整条 hint 173（r-20261110201235-0d22，旧 153），闸门 180 ⇒ 余量 7。
+                         * ⚠️ 余量只有 7 是**故意的上限**：再加语义就要掉进降级链。
+                         * 想加东西必须先砍别的枝（标题行 / 「另外 N 台」那句）。 */
+                        + (missOnBelt
+                            ? `带子空着：\`connect\` 报 \`target_already_fed\`；断点在带子源头，硬接要 \`opts.rebind:true\`（切断旧线）。`
+                            : `把这一路接上：\`connect\` 到它的 \`${missRole || "缺料"}\` 口；源头不存在就 \`insert_machine\`。`)
                         + (starved.length > 1 ? `这台通了再看另外 ${starved.length - 1} 台。` : ""),
                 });
             }

@@ -2371,3 +2371,328 @@ test("WRONG_SHAPE_PRODUCED 负例：真的什么都没产 ⇒ 仍报 NO_PRODUCTI
     assert.ok(!ds.find(d => d.code === "WRONG_SHAPE_PRODUCED"),
         "什么都没产时不该报「产了错形状」");
 });
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * T3 / I3 —— MACHINE_STARVED 的 hint 按「缺料那一口上是否压着带子」分两句
+ *
+ * ## 为什么必须分
+ *
+ * 旧 hint 无条件说「把这一路接上：`connect` 到它的 X 口」。缺料槽上**已经压着
+ * 一条带子**时，这句话是一条**注定失败**的指令：`connect` 的 `portFedKind`
+ * （connect.mjs:1942）只看几何 —— 带子是不是朝本口喷 —— 不知道带子上有没有货，
+ * 于是把端口判成「已供料」丢掉，全丢完就报 `target_already_fed`
+ * （connect.mjs:1310）。实测 fe21 上 13 次 connect 全栽在这里，含 feed_sources
+ * 推荐的那 3 台。
+ *
+ * ## 这个文件里的三条
+ *
+ *   T3-1 有带子 ⇒ 换句（并给出 `on_belt` 这个结构化字段）
+ *   T3-2 空格   ⇒ 旧文案一字不改（分支不能污染正确的那一半）
+ *   T3-3 渲染后 180 字符闸门内（判定句不能被 clip 吃掉）
+ *
+ * ⚠️ T3-1 / T3-3 在实现落地前是**红的**，红点必须是「旧文案还在」/「on_belt 缺失」
+ *    这一类断言，不是夹具坏了。
+ * ══════════════════════════════════════════════════════════════════════════ */
+
+/** T3 夹具：stacker 的 lower 槽 approach (-2,6) 上压着一条**没有货**的带子，
+ *  upper (-1,6) 那条有货 ⇒ 部分缺料（nFed=1），缺的那口是 belt。 */
+const t3BeltOnSlotWorld = () => ({
+    goal: { level: 12, requirement: { shape: "CbCbCbRb:CwCwCwCw", required: 100, delivered: 0 } },
+    entities: [
+        { uid: 1, type: "hub", x: 0, y: 0, r: 0, variant: "default", rotation_variant: 0, code: 26, layer: "regular" },
+        { uid: 2, type: "stacker", x: -2, y: 5, r: 0, variant: "default", rotation_variant: 0, layer: "regular" },
+        /* upper approach (-1,6)：有货 */
+        { uid: 3, type: "belt", x: -1, y: 6, r: 0, rv: 0, code: 2, layer: "regular" },
+        /* lower approach (-2,6)：**有带子、无货** —— 这就是 T3 要分的那一半 */
+        { uid: 4, type: "belt", x: -2, y: 6, r: 0, rv: 0, code: 2, layer: "regular" },
+    ],
+    resources: [[5, 5, "CuCuCuCu"]],
+});
+const t3Items = () => ({
+    belts: [{ cell: [-1, 6], path: 0, idx: 0, pos: 1.0, spacing_to_next: 0, item: "CuCuCuCu" }],
+    ejectors: [], underground: [], pending: [], pathCount: 1, truncatedPaths: false, paths: [],
+    counts: { belts: 1 },
+});
+
+test("T3-1 ★ 缺料槽上已有空带子 ⇒ 不再叫模型 connect，改说断点在带子源头", () => {
+    const w = t3BeltOnSlotWorld();
+    const items = t3Items();
+    const ds = semanticDiagnoses(w, items, "CbCbCbRb:CwCwCwCw", buildHandles(w, items),
+        { recipe: { ok: false }, level: 12 });
+    const d = ds.find(x => x.code === "MACHINE_STARVED");
+    assert.ok(d, `应当报 MACHINE_STARVED，实际 ${ds.map(x => x.code).join(",")}`);
+
+    /* ① 结构化字段：缺的那口到底是不是带子 —— 渲染侧换句的唯一依据 */
+    assert.deepEqual(d.evidence.starved[0].missing, [{ role: "lower", on_belt: true }],
+        `evidence.starved[].missing 必须带 on_belt，实得 ${JSON.stringify(d.evidence.starved[0].missing)}`);
+
+    /* ② 新文案必须点名真实的失败码，否则模型会去换 port 而不是查断点 */
+    assert.match(d.hint, /target_already_fed/,
+        `带子形态必须说清 connect 会被 target_already_fed 拒，实际：${d.hint}`);
+
+    /* ③ 旧指令必须消失 —— 这是这一条的核心断言 */
+    assert.ok(!d.hint.includes("把这一路接上"),
+        `缺料槽上已有带子时，旧指令是一条必败指令，必须消失。实际：${d.hint}`);
+
+    /* ④ 句柄杠杆不许因换句而丢（9/10 → 选中率靠的就是它） */
+    assert.match(d.hint, /缺的是 `lower` 槽/, `仍要点名缺的是哪个槽。实际：${d.hint}`);
+    assert.match(d.hint, /从 [^(]+（句柄 [A-Z]\d+）开始/, `仍要给句柄。实际：${d.hint}`);
+
+    /* ⑤ 措辞纪律：不用「上游」（模型会与 stacker 的 upper 槽混淆，实测 77:0） */
+    assert.ok(!d.hint.includes("上游"), `不许用「上游」这个词。实际：${d.hint}`);
+    /* ⑥ 坐标禁令：sanitize() 会把坐标换成 <coord>，白占额度 */
+    assert.doesNotMatch(d.hint, /-?\d+\s*,\s*-?\d+/, `不许出现坐标形态。实际：${d.hint}`);
+});
+
+test("T3-2 缺料槽是空格 ⇒ 旧文案一字不改地保留（分支不能污染正确的那一半）", () => {
+    /* 与 T3-1 只差一个实体：(-2,6) 空着。这条现在就该是绿的，
+       作用是锁住「不能一刀切改成新文案」。 */
+    const w = t3BeltOnSlotWorld();
+    w.entities = w.entities.filter(e => e.uid !== 4);
+    const items = t3Items();
+    const ds = semanticDiagnoses(w, items, "CbCbCbRb:CwCwCwCw", buildHandles(w, items),
+        { recipe: { ok: false }, level: 12 });
+    const d = ds.find(x => x.code === "MACHINE_STARVED");
+    assert.ok(d, `空格夹具仍应报 MACHINE_STARVED，实际 ${ds.map(x => x.code).join(",")}`);
+
+    assert.deepEqual(d.evidence.starved[0].missing, [{ role: "lower", on_belt: false }],
+        `空格槽必须显式报 on_belt:false，实得 ${JSON.stringify(d.evidence.starved[0].missing)}`);
+    assert.match(d.hint, /把这一路接上/, `空格形态必须保留旧指令。实际：${d.hint}`);
+    assert.match(d.hint, /`connect` 到它的 `lower` 口/, `空格形态的 connect 是对的。实际：${d.hint}`);
+    assert.ok(!d.hint.includes("target_already_fed"),
+        `空格形态没有这个失败码，不许吓唬模型。实际：${d.hint}`);
+});
+
+test("T3-3 ★ 带子分支渲染后在 180 字符闸门内（判定句不能被 clip 吃掉）", async () => {
+    /* prompt.mjs:3044 的 clip(sanitize(hint), 180) 会静默丢弃超出部分。
+       `hint-truncated-before-arrival` 记的就是「进了 prompt ≠ 完整到达」。
+       新尾巴 77 字符（旧 55），实测全量 561 个触发 run 最坏 175，
+       但那是真实语料；这里用合成夹具把「判定句被截掉」这件事钉成可执行判据。 */
+    const { buildPrompt } = await import("./prompt.mjs");
+    const w = t3BeltOnSlotWorld();
+    const items = t3Items();
+    const goal = "CbCbCbRb:CwCwCwCw";
+    const handles = buildHandles(w, items);
+    const ds = semanticDiagnoses(w, items, goal, handles, { recipe: { ok: false }, level: 12 });
+    const p = buildPrompt({
+        goal, obs: w, handles, diagnoses: ds,
+        candidates: ["connect", "insert_machine"],
+        budget: { in_chars_max: 24000, prompt_tokens_max: 5300 },
+        recipe: { ok: false }, lastRound: null,
+    });
+    const line = p.blocks.S4.split("\n").find(l => l.includes("MACHINE_STARVED"));
+    assert.ok(line, "S4 里必须有 MACHINE_STARVED 那一行");
+    /* 抽出 "hint: " 与 "; candidates" 之间的**渲染后**片段 —— 这才是模型读到的。 */
+    const m = line.match(/hint: ([\s\S]*?)(?:; candidates|$)/);
+    assert.ok(m, `渲染行里必须有 hint: 段。实际：${line}`);
+    const rendered = m[1];
+    assert.ok(rendered.length <= 180,
+        `渲染后的 hint 必须在 180 字符闸门内（实际 ${rendered.length}）：${rendered}`);
+    /* ★ 光看长度不够：必须确认**判定句**没被截 —— 截掉尾巴正是最危险的形态 */
+    assert.ok(rendered.includes("target_already_fed"),
+        `判定句（target_already_fed）必须完整到达模型。实际：${rendered}`);
+    assert.ok(rendered.includes("断点在带子源头"),
+        `「断点在带子源头」这半句是可执行的，不许被截。实际：${rendered}`);
+});
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * T5 —— 放宽 MACHINE_STARVED 的 `nFed > 0` 门槛
+ *
+ * ## 为什么
+ *
+ * 旧门槛只在「部分缺料」时报：`nFed > 0 && nFed < fed.length`。于是 0/2 的机器
+ * （两个输入槽都没料）被当成「上游没建好」，交给 CHAIN_UNFED。
+ * 但 0/2 里有两种完全不同的形态：
+ *
+ *   · 两个槽都是空格、输出口也没去处 ⇒ 孤岛废机器，修了也没意义（不该报）；
+ *   · 至少一个槽是空格 **且** 输出口已经有去处 ⇒ connect 一接就成（该报）。
+ *
+ * 判据必须是 `outputRouted`（与 connect 的 `portBoundKind` 同源），
+ * **不能**用 OUTPUT_STRANDED 的 `!at(cell)` —— 后者把「输出口上有一条往外流的
+ * 带子」误判成占用（跨语料多收 33 台，反向 0 台）。
+ *
+ * ## 这个文件里的八条
+ *
+ *   T5-1 0/2 + 空格 + 输出有去处 ⇒ 报（**先写、先看它红**）
+ *   T5-2 0/2 + 空格 + 输出无去处 ⇒ 不报（T5 别把孤岛收进来）
+ *   T5-3 0/2 但两槽都是「有带子没货」 ⇒ 不报（connect 必被拒的形态）
+ *   T5-4 slot 必须点名「空格」那个槽，不是有带子的那个
+ *   T5-5 feed_sources 必须按 slot 点名的那个槽算（feed_color 不许是 null）
+ *   T5-6 部分缺料的老行为一字不变（纯放宽，不动旧分支）
+ *   T5-7 hint 首句不许把 0/2 说成「只吃到一半的料」
+ *   T5-8 T5 与 T3 文案不相撞
+ * ══════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * T5 的 0/2 painter 夹具（照抄 painter#13552 的真实几何）。
+ *
+ * `slotsOf('painter','default',-5,14,0,0)` 实测：
+ *   shape 槽 approach (-6,14) dir=left
+ *   color 槽 approach (-4,13) dir=top
+ *   输出          (-4,14) dir=right ⇒ cell (-3,14)
+ */
+const t5World = ({ shape = "empty", color = "empty", sink = true } = {}) => {
+    const ents = [
+        /* hub 放远处：不参与这台 painter 的判定，但要让世界不是空的 */
+        { uid: 1, type: "hub", x: 20, y: 20, r: 0, variant: "default", rotation_variant: 0, code: 26, layer: "regular" },
+        { uid: 2, type: "painter", x: -5, y: 14, r: 0, variant: "default", rotation_variant: 0, layer: "regular" },
+    ];
+    let uid = 10;
+    if (shape !== "empty") {
+        /* approach 格上放带子。判据只看「格上有没有带子」（cellHasCargo 的几何分支）。 */
+        ents.push({ uid: uid++, type: "belt", x: -6, y: 14, r: 90, rv: 0, code: 1, layer: "regular" });
+    }
+    if (color !== "empty") {
+        ents.push({ uid: uid++, type: "belt", x: -4, y: 13, r: 0, rv: 0, code: 1, layer: "regular" });
+    }
+    if (sink) {
+        /* 输出格 (-3,14) 上一条带子，entry 朝左（= 背向机器）⇒ outputRouted 为 true。
+           再接一台 painter 当终点，避免这条带子变成 DEAD_END 抢诊断位。 */
+        ents.push({ uid: uid++, type: "belt", x: -3, y: 14, r: 90, rv: 0, code: 1, layer: "regular" });
+        ents.push({ uid: uid++, type: "painter", x: -1, y: 14, r: 0, variant: "default", rotation_variant: 0, layer: "regular" });
+    }
+    return {
+        goal: { level: 12, requirement: { shape: "CbCbCbRb:CwCwCwCw", required: 100, delivered: 0 } },
+        entities: ents,
+        resources: [[-10, 12, "blue"]],
+    };
+};
+const t5ItemsEmpty = () => ({
+    belts: [], ejectors: [], underground: [], pending: [], pathCount: 0, truncatedPaths: false, paths: [],
+    counts: { belts: 0 },
+});
+/** 只有列出的那些格子上有货（items 的 cell 命中即算有货）。 */
+const t5ItemsFor = (cells) => ({
+    belts: cells.map((c, i) => ({ cell: c, path: i, idx: 0, pos: 1.0, spacing_to_next: 0, item: "CuCuCuCu" })),
+    ejectors: [], underground: [], pending: [], pathCount: cells.length, truncatedPaths: false, paths: [],
+    counts: { belts: cells.length },
+});
+
+test("T5-1 ★ 0/2 且有空槽 + 输出口有去处 ⇒ 进诊断（红队要求：先写、先看它红）", () => {
+    const w = t5World({ shape: "empty", color: "empty", sink: true });
+    const items = t5ItemsEmpty();
+    const ds = semanticDiagnoses(w, items, "CbCbCbRb:CwCwCwCw", buildHandles(w, items),
+        { recipe: { ok: false }, level: 12 });
+    const d = ds.find(x => x.code === "MACHINE_STARVED");
+    assert.ok(d, `0/2 + 空格 + 输出有去处 ⇒ 必须报 MACHINE_STARVED。实际 ${ds.map(x => x.code).join(",")}`);
+    assert.equal(d.evidence.starved[0].fed, 0, "这台确实 0/2");
+    assert.equal(d.evidence.starved[0].need, 2, "painter 两个输入槽");
+});
+
+test("T5-2 T5 负例：0/2 且有空槽、但输出口无去处 ⇒ 不报（别把孤岛收进来）", () => {
+    /* 去掉输出格上那条带子 ⇒ outputRouted=false ⇒ 这台机器铺再多线也没意义。 */
+    const w = t5World({ shape: "empty", color: "empty", sink: false });
+    const items = t5ItemsEmpty();
+    const ds = semanticDiagnoses(w, items, "CbCbCbRb:CwCwCwCw", buildHandles(w, items),
+        { recipe: { ok: false }, level: 12 });
+    assert.ok(!ds.some(x => x.code === "MACHINE_STARVED"),
+        `输出口没有去处时不报 —— 否则是让模型给一台孤立废机器铺线。实际 ${ds.map(x => x.code).join(",")}`);
+});
+
+test("T5-3 T5 负例：0/2 但两个槽都是「有带子没货」⇒ 不报", () => {
+    /* 这个形态下 connect 会被 target_already_fed 拒（portFedKind 只看几何）。
+       语料实测：这类机器 87 台（设计里的 zero_noEmpty），确实存在，不是假想。 */
+    const w = t5World({ shape: "belt", color: "belt", sink: true });
+    const items = t5ItemsEmpty();      // 两条带子都没货
+    const ds = semanticDiagnoses(w, items, "CbCbCbRb:CwCwCwCw", buildHandles(w, items),
+        { recipe: { ok: false }, level: 12 });
+    assert.ok(!ds.some(x => x.code === "MACHINE_STARVED"),
+        `两槽都压着带子时不报（connect 必然被拒）。实际 ${ds.map(x => x.code).join(",")}`);
+});
+
+test("T5-4 ★ T5 后 slot 必须点名「空格」那个槽，不是有带子的那个", () => {
+    /* painter#13552 的真实形态：shape 槽上是 belt#14838（有带子、无货），
+       color 槽才是空格 —— 而 slotsOf 的槽顺序是 shape 在前。
+       旧写法按槽顺序取第一个缺料槽 ⇒ 点名 shape ⇒ connect 实测 target_already_fed。
+       修好后必须点名 color（空格那个），因为只有它 connect 得进去。 */
+    const w = t5World({ shape: "belt", color: "empty", sink: true });
+    const items = t5ItemsEmpty();
+    const ds = semanticDiagnoses(w, items, "CbCbCbRb:CwCwCwCw", buildHandles(w, items),
+        { recipe: { ok: false }, level: 12 });
+    const d = ds.find(x => x.code === "MACHINE_STARVED");
+    assert.ok(d, `部分缺料（shape 有带子无货、color 空）必须报。实际 ${ds.map(x => x.code).join(",")}`);
+    assert.equal(d.slot && d.slot.role, "color",
+        `被点名的槽必须是**空格**那个（color），实得 ${JSON.stringify(d.slot)}；`
+        + "点 shape 会把模型引向一个 100% 失败的动作");
+    assert.match(d.hint, /缺的是 `color` 槽/,
+        `hint 与 slot 同源 —— 防「算出来 ≠ 送到」。实际：${d.hint}`);
+});
+
+test("T5-5 ★ T5 后 feed_sources 必须按 slot 点名的那个槽算（feed_color 不许是 null）", () => {
+    /* 旧写法 feedSources 用 target.fed.findIndex(f => !f.ok) 取槽顺序第一个（shape），
+       而 slot 会选空格那个（color）。两处一分叉，wantsColor 算错、feed_color 变 null、
+       推荐源头按错的角色筛 —— 「feed_sources 推荐绿矿」那个老 bug 的复活路径。 */
+    const w = t5World({ shape: "belt", color: "empty", sink: true });
+    /* 加一台踩 blue 矿的矿机（目标要 blue + white） */
+    w.entities.push({ uid: 6, type: "miner", x: -10, y: 12, r: 0, variant: "default", rotation_variant: 0, layer: "regular" });
+    const items = t5ItemsEmpty();
+    const ds = semanticDiagnoses(w, items, "CbCbCbRb:CwCwCwCw", buildHandles(w, items),
+        { recipe: { ok: false }, level: 12 });
+    const d = ds.find(x => x.code === "MACHINE_STARVED");
+    assert.ok(d, `应报 MACHINE_STARVED，实际 ${ds.map(x => x.code).join(",")}`);
+
+    assert.ok(d.evidence.feed_color,
+        `color 槽必须带 feed_color，否则又会推荐错颜色。实得 ${JSON.stringify(d.evidence.feed_color)}`);
+    assert.ok(Array.isArray(d.evidence.feed_color.want) && d.evidence.feed_color.want.length > 0,
+        `feed_color.want 必须非空。实得 ${JSON.stringify(d.evidence.feed_color)}`);
+    const src = d.evidence.feed_sources || [];
+    assert.ok(src.length > 0, "feed_sources 不能为空");
+    assert.ok(!src.some(s => s.type === "cutter"),
+        `cutter 产形状，不该喂 color 槽。实际 ${JSON.stringify(src.map(s => s.type))}`);
+});
+
+test("T5-6 T5 负例：部分缺料的老行为一字不变（纯放宽，不动旧分支）", () => {
+    /* 直接复用 T3 的空格夹具（stacker 上路有货、下路空着）。T5 不许改动它的产出。 */
+    const w = t3BeltOnSlotWorld();
+    w.entities = w.entities.filter(e => e.uid !== 4);   // 下路空着
+    const items = t3Items();
+    const ds = semanticDiagnoses(w, items, "CbCbCbRb:CwCwCwCw", buildHandles(w, items),
+        { recipe: { ok: false }, level: 12 });
+    const d = ds.find(x => x.code === "MACHINE_STARVED");
+    assert.ok(d, `部分缺料仍要报。实际 ${ds.map(x => x.code).join(",")}`);
+    assert.equal(d.evidence.starved[0].fed, 1, "fed 计数不变");
+    assert.equal(d.evidence.starved[0].need, 2, "need 不变");
+    assert.deepEqual(d.evidence.uids, [2], "uids 不变");
+    assert.match(d.hint, /把这一路接上/, `空格形态的旧指令保留。实际：${d.hint}`);
+});
+
+test("T5-7 ★ T5 后 hint 首句不许把 0/2 说成「只吃到一半的料」", () => {
+    /* observed 里明写 fed:0/need:2，而 hint 说「只吃到一半」——
+       模型读到与数据矛盾的描述会按句子行动，这是本仓库反复出现的形态。 */
+    const w = t5World({ shape: "empty", color: "empty", sink: true });
+    const items = t5ItemsEmpty();
+    const ds = semanticDiagnoses(w, items, "CbCbCbRb:CwCwCwCw", buildHandles(w, items),
+        { recipe: { ok: false }, level: 12 });
+    const d = ds.find(x => x.code === "MACHINE_STARVED");
+    assert.ok(d, `0/2 可施工机器必须报。实际 ${ds.map(x => x.code).join(",")}`);
+    assert.ok(!/只吃到一半/.test(d.hint),
+        `0/2 机器一点料都没吃到，说「一半」是与 observed 自相矛盾。实际：${d.hint}`);
+    assert.match(d.hint, /台机器缺进料/, `必须用中性说法兜住两种形态。实际：${d.hint}`);
+});
+
+test("T5-8 ★ T5 与 T3 文案不相撞：T3 的分支条件是「被点名的那个槽上有带子」", () => {
+    /* 两个方向都要：
+       ① 被点名的槽是空格（color）⇒ connect 一接就成，**不许**劝退；
+       ② 被点名的槽确实压着带子 ⇒ 才劝退（这时 T3 的文案才是对的）。 */
+    const goal = "CbCbCbRb:CwCwCwCw";
+
+    /* ① color 空、shape 有带子无货 */
+    const w1 = t5World({ shape: "belt", color: "empty", sink: true });
+    const it1 = t5ItemsEmpty();
+    const d1 = semanticDiagnoses(w1, it1, goal, buildHandles(w1, it1), { recipe: { ok: false }, level: 12 })
+        .find(x => x.code === "MACHINE_STARVED");
+    assert.ok(d1, "① 应有 MACHINE_STARVED");
+    assert.equal(d1.slot && d1.slot.role, "color", "① 前提：被点名的是 color（空格）");
+    assert.ok(!d1.hint.includes("别 `connect`"),
+        `① 被点名的 color 槽是空格，connect 一接就成，不该劝退。实际：${d1.hint}`);
+
+    /* ② shape 那条带子上有货、color 也压一条无货带子 ⇒ 缺的那口是带子 ⇒ 应劝退 */
+    const w2 = t5World({ shape: "belt", color: "belt", sink: true });
+    const it2 = t5ItemsFor([[-6, 14]]);
+    const d2 = semanticDiagnoses(w2, it2, goal, buildHandles(w2, it2), { recipe: { ok: false }, level: 12 })
+        .find(x => x.code === "MACHINE_STARVED");
+    assert.ok(d2, "② 部分缺料（color 上有带子无货）必须报");
+    assert.equal(d2.slot && d2.slot.role, "color", "② 前提：被点名的是 color（有带子那口）");
+    assert.ok(d2.hint.includes("断点在带子源头"),
+        `② 被点名的槽上确实压着带子时才劝退。实际：${d2.hint}`);
+});
