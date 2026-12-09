@@ -22,6 +22,10 @@
 
 import { verifyRuntime, slotsOf, beltRvOf } from "../verify_runtime.mjs";
 import { DIRV, beltExit, beltEntry } from "../../ai/belt-rules.mjs";
+/* 「改前/改后各自把货送到哪」只借 topology 的**跑链**实现（`runEnd` / `accepts` /
+   `exitCellOf` / `exitDirOf` / `indexOf`），不在本文件再写一套几何 ——
+   同一个问题两份实现，这个仓库已经因此出过三次事故（见 `topology.mjs` 文件头）。 */
+import { indexOf, runEnd, accepts, exitCellOf, exitDirOf } from "./topology.mjs";
 import { worldHealth, healthDelta, classifyNetEffect } from "./health.mjs";
 
 const isInt = n => typeof n === "number" && Number.isInteger(n);
@@ -128,10 +132,14 @@ export function undeclaredDestruction(beforeObs, afterObs, declaredDestroys) {
  * @param {object} [opts]
  * @param {Array<number>} [opts.declaredDestroys] 计划声明要删的 uid（它们不在 afterObs，天然被排除）
  * @param {object} [opts.handleTable] 可选：afterObs 的句柄表（`buildHandles`），用于给模型认得出的名字
+ * @param {number} [opts.limit=8] 进 prompt 的条数上限（后果只对这些条算）
+ * @param {number} [opts.consequenceLimit=2000] 参与「后果计算 + 排序」的候选上限，见下方 ★
  * @returns {{count:number, items:Array<{uid:number, handle:string|null, x:number, y:number,
  *            before:{r:number|null, rv:number|null}, after:{r:number|null, rv:number|null},
- *            entry:{before:string|null, after:string|null}, exit:{before:string|null, after:string|null}}>,
- *            truncated:boolean}}
+ *            entry:{before:string|null, after:string|null}, exit:{before:string|null, after:string|null},
+ *            consequence:{before:object|null, after:object|null,
+ *                         impact:"broke_feed"|"restored_feed"|"no_change"|"unknown"}}>,
+ *            truncated:boolean, consequencesCapped?:boolean}}
  */
 export function reorientedBelts(beforeObs, afterObs, opts = {}) {
     const b = unwrapObs(beforeObs), a = unwrapObs(afterObs);
@@ -181,7 +189,210 @@ export function reorientedBelts(beforeObs, afterObs, opts = {}) {
         });
     }
     items.sort((p, q) => p.uid - q.uid);
-    return { count: items.length, items: items.slice(0, LIMIT), truncated: items.length > LIMIT };
+    /* ★ 后果只对**真要送出去的那几条**算，而且排序必须发生在截断之前（T1，2026-11-25）★
+     *
+     * 判据全在 obs 里：一条带子的出口是哪一格、那一格通向哪里、改前改后各是什么。
+     * 模型 2026-11-25 实验里的驳回理由逐字是
+     *   "The rewritten belts are not identified as feeding a machine"
+     * —— 它说对了：旧版只产 `r/rv` 增量，**整份 prompt 里没有任何一个字段**能回答
+     * 「这条带子改前喂谁、改后还喂不喂」。
+     *
+     * ## 为什么排序在 slice 之前（红队实测的必修项）
+     *
+     * 旧设计先 `slice(0, LIMIT)` 再算后果：`items` 按 uid 升序，于是「uid 排第 9 位的
+     * 那条真断了供给的带子」会被**静默丢掉**，而渲染侧的领头句还说 `no feed lost`。
+     * 实测（6190 快照，8 条低 uid 的 no_change 打底 + uid 17648 真 broke_feed 当受害者）：
+     * 受害者被丢，S5 里三条全是 no_change。这是本项目最高频的
+     * `computed-but-never-delivered` 家族。所以：先算后果 → 按影响排序 → 再截断。
+     *
+     * ## 代价（本机实测，c6c7 快照 749 实体 / 699 条带子，median of 9 × 3 轮）
+     *
+     *   · 没改向（`count===0`）⇒ **0.11 ms**：连索引都不建，等于没加东西；
+     *   · 真实一轮的量级（8 条改向）⇒ **3.9 ms**，其中大头是两次 `indexOf`（各 ~1.7 ms），
+     *     走链本身 8×2 次只有 0.33 ms；
+     *   · 病态极端（699 条**全部**改向）⇒ **39 ms**。
+     *
+     * 对照：同一个 `verifyRound` 里已有的 `worldHealth` 单次 **68 ms**、调两次。
+     * 所以这一层贵不过它一个数量级以内，而它只在真有改向时付。
+     * 为了不让 5 万条带子全改向的世界（≈ 数秒）把一轮卡死，`consequenceLimit`
+     * 是显式的**安全阀**：越过它的条目 `consequence:null`（= 未知）并把
+     * `consequencesCapped:true` 报出去 —— 不静默冒充「没断供」。
+     */
+    const LIMIT_N = isInt(opts.limit) && opts.limit > 0 ? opts.limit : LIMIT;
+    const CAP = isInt(opts.consequenceLimit) && opts.consequenceLimit > 0 ? opts.consequenceLimit : 2000;
+    let consequencesCapped = false;
+    if (items.length) {
+        let beforeIdx = null, afterIdx = null;
+        const idxFor = which => {
+            if (which === "before") {
+                if (beforeIdx === null) beforeIdx = indexOf(b);
+                return beforeIdx;
+            }
+            if (afterIdx === null) afterIdx = indexOf(a);
+            return afterIdx;
+        };
+        for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            if (i >= CAP) { consequencesCapped = true; it.consequence = null; continue; }
+            /* ★ before 侧必须用**before 里那一格**，不是 item 上的 x/y ★
+             *
+             * item 的 `x`/`y` 取自 after 实体（它就是「现在在哪」）。正常情况两边的格子相同
+             * （改朝向不会移动实体），但**没有东西保证这一点**：一条带子被搬走又改向时，
+             * 用 after 的格子去跑 before 的链会从一个错误起点出发，算出一条不存在的供给。
+             * 这条函数只判「朝向变了」，没排除「顺带挪了位置」，所以必须逐侧取各自的坐标。
+             * 不改 item 的既有字段（调用方与 prompt 都在读 `x`/`y`），用局部表带过去。 */
+            const be = beforeByUid.get(it.uid);
+            const bx = be && isInt(be.x) ? be.x : it.x;
+            const by2 = be && isInt(be.y) ? be.y : it.y;
+            const before = consequenceOf(idxFor("before"), handleTable, bx, by2, it.exit.before);
+            const after = consequenceOf(idxFor("after"), handleTable, it.x, it.y, it.exit.after);
+            it.consequence = { before, after, impact: impactOf(before, after) };
+        }
+        /* 排序与 `prompt.mjs#rank` **同一口径**：broke_feed → unknown → restored_feed → 其余。
+         *
+         * 两边必须一致，否则这里的截断会先把「算不出来」挤掉、而渲染侧还在按
+         * 另一套优先级说「no feed lost」。`unknown` 排在 `restored_feed` 前面是刻意的：
+         * 算不出来的那条是唯一可能藏着事故的条目，而 `restored_feed` 已经被证明是改善。
+         * 没有 consequence（被安全阀截掉的）排最后 —— 它确实是未知，
+         * 但排序只决定名字出现的次序，不改变事实。 */
+        const rank = it => {
+            const k = it.consequence && it.consequence.impact;
+            if (k === "broke_feed") return 0;
+            if (k === "unknown") return 1;
+            if (k === "restored_feed") return 2;
+            return 3;
+        };
+        items.sort((p, q) => rank(p) - rank(q) || p.uid - q.uid);
+    }
+    const kept = items.slice(0, LIMIT_N);
+    const out = { count: items.length, items: kept, truncated: items.length > LIMIT_N };
+    /* 只在真发生截断时出现 —— 不往正常路径上加字段（调用方按字段存在与否判读）。 */
+    if (consequencesCapped) out.consequencesCapped = true;
+    return out;
+}
+
+/**
+ * 一条带子的出口**通到哪里**（纯读 obs，不改任何输入）。
+ *
+ * @param {object} idx          `indexOf(obs)`（footprint 级索引）
+ * @param {object|null} handleTable 用于把终点渲染成模型认得出的名字（C4 / T20 / H1）
+ * @param {number|null} x @param {number|null} y 带子自身格
+ * @param {string|null} exitDir 该带子**在这一份 obs 里**的出口方位（由 r/rv 算好传进来）
+ * @returns {{kind:"machine"|"trash"|"belt"|"empty"|"cycle"|"unknown",
+ *            handle:string|null, uid:number|null, hops:number, accepted:boolean|null}|null}
+ *   `null` = 这一侧算不出来（方向缺失 / 索引坏了）—— **不猜**，渲染侧退回旧口径。
+ */
+function consequenceOf(idx, handleTable, x, y, exitDir) {
+    if (!idx || !isInt(x) || !isInt(y)) return null;
+    if (typeof exitDir !== "string" || !DIRV[exitDir]) return null;
+    /* 出口**外面那一格**，以及货进入它时的行进方向（= 出口方位）。 */
+    const cell = [x + DIRV[exitDir][0], y + DIRV[exitDir][1]];
+    let end = null;
+    try { end = runEnd(idx, cell, exitDir); } catch { return null; }
+    if (!end || typeof end.kind !== "string") return null;
+    let raw = end.kind;
+    let by = isInt(end.by) ? end.by : null;
+    let accepted = typeof end.accepted === "boolean" ? end.accepted : null;
+    /* ★ `runEnd` 的 "empty" 会漏掉「槽位本体格」——必须补一次 `accepts()` ★
+     *
+     * `runEnd` 在 `at(cur)` 为 null 时**直接** return `stop("empty", …)`（topology.mjs:295），
+     * 从不调用 `accepts()`；而 `accepts()` 的空格分支会扫四邻机器，认出「这一格是
+     * 某台机器的输入槽本体」（topology.mjs:205-236 的 `viaSlotBody`）。
+     *
+     * 红队实测（6190 快照，722 条带子）：**15 条**真实供给被这一处漏成 `empty`，
+     * 渲染成 `dead-ends`，其中 uid 17585@(29,-51) 的终点正是 mixer 17319 的 color 槽本体
+     * （`accepts` = `{ok:true, kind:"mixer", by:17319, viaSlotBody:true}`）。
+     * 也就是说：新字段不能只照抄 runEnd，必须把本模块借用的那份几何**用完整**。
+     * 补法：沿 `end.belts` 走到最后一条带子的出口格/出口方位，在那里再问一次 `accepts()`。 */
+    if (raw === "empty") {
+        const t = terminalOf(idx, end, cell, exitDir);
+        if (t) {
+            let acc = null;
+            try { acc = accepts(idx, t.cell, t.dir); } catch { acc = null; }
+            /* `acc.kind === "belt"` 不会出现在这里（`at(t.cell)` 为空才走到这条分支），
+               但防御性保留：只有 viaSlotBody 的机器才升级成 machine。 */
+            if (acc && acc.ok && acc.kind !== "belt" && acc.kind !== "tunnel_sender"
+                && acc.kind !== "tunnel_receiver") {
+                raw = acc.kind;
+                by = isInt(acc.by) ? acc.by : by;
+                accepted = true;
+            }
+        }
+    }
+    /* `runEnd` 的 kind 是**实体类型名** + 三个哨兵（empty / cycle / truncated）。
+       归并成 6 类：hub 与所有机器并成 "machine"（身份由 handle 带，H1 一看就是 hub），
+       隧道 receiver 并成 "belt"（它是一条线的另一头，不是机器）。
+       cycle / unknown 必须单列 —— 把环判成空格是**撒谎**，而撒谎比缺数据更糟。 */
+    let kind;
+    if (raw === "empty") kind = "empty";
+    else if (raw === "cycle") kind = "cycle";
+    else if (raw === "truncated") kind = "unknown";
+    else if (raw === "trash") kind = "trash";
+    else if (raw === "underground_belt") kind = "belt";
+    else kind = "machine";
+    const handle = (by !== null && handleTable && handleTable.byUid)
+        ? (handleTable.byUid.get(by) || null) : null;
+    /* ★ `accepted` 只在**有意义**的 kind 上给值 ★
+     *
+     * `runEnd` 对 `truncated` 恒返回 `accepted:false` —— 那不是「它拒收」，
+     * 是「没走到头，无从知道」。把它照抄进 `kind:"unknown"` 会让下游读到
+     * 「机器拒收」这个**不存在**的事实（渲染侧会写 `hits X (no port)`）。
+     * 同理 `empty` / `cycle` 没有接收方，`accepted:false` 也是噪音。
+     * 所以：machine / belt / trash 保留原值，其余一律 `null`（= 算不出来）。 */
+    const accOut = (kind === "machine" || kind === "belt" || kind === "trash")
+        ? accepted : null;
+    return {
+        kind, handle, uid: by,
+        hops: Array.isArray(end.belts) ? end.belts.length : 0,
+        accepted: accOut,
+    };
+}
+
+/**
+ * `runEnd` 停下来的那一格（以及进入它时的行进方向）。
+ * 空链 ⇒ 就是起点那一格；否则沿 `end.belts` 的**最后一条**取它的出口格。
+ * 取不到（实体索引坏了）返回 null —— 调用方据此**不猜**。
+ */
+function terminalOf(idx, end, firstCell, firstDir) {
+    const belts = Array.isArray(end.belts) ? end.belts : [];
+    if (!belts.length) return { cell: firstCell, dir: firstDir };
+    for (let i = belts.length - 1; i >= 0; i--) {
+        const lb = idx.byUid.get(belts[i]);
+        if (!lb) continue;
+        let d = null;
+        try { d = exitDirOf(lb); } catch { d = null; }
+        if (!d || !DIRV[d]) continue;
+        return { cell: exitCellOf(lb), dir: d };
+    }
+    return null;
+}
+
+/** 「这一改有没有断掉供给」—— 渲染侧唯一需要的谓词。
+ *  只有 **kind==="machine" 且 accepted===true** 才算「在喂」：
+ *  进垃圾桶不是供给（那是销毁），机器拒收（accepted:false）也不是。 */
+const feedsSomething = c => !!c && c.kind === "machine" && c.accepted === true;
+
+/**
+ * @returns {"broke_feed"|"restored_feed"|"no_change"|"unknown"}
+ *   `unknown` 在三种情况下出现：有一侧算不出来（null）、有一侧是 `kind:"unknown"`
+ *   （走链被 512 条上限截断）、或字段缺失。
+ *
+ * ★ 为什么 `kind:"unknown"` 必须单独短路（红队实测的必修项）★
+ *
+ * 旧设计只判 `feedsSomething(before) && !feedsSomething(after)`。而 `truncated`
+ * 被映射成 `unknown` 之后 `feedsSomething(unknown)` 是 false，于是
+ * 「改前喂着机器 + 改后走链被截断」会被判成 **broke_feed**，渲染成
+ * 「a fed line is now a dead-end = you broke it」—— 对一条 513 格的长链，
+ * 那句话是**纯捏造**（同一几何 100 格版本确实 still feeds）。一个专门为了
+ * 「别再让模型猜」而加的补丁，不能自己开始断言。
+ */
+function impactOf(before, after) {
+    if (!before || !after) return "unknown";
+    if (before.kind === "unknown" || after.kind === "unknown") return "unknown";
+    const b = feedsSomething(before), a = feedsSomething(after);
+    if (b && !a) return "broke_feed";
+    if (!b && a) return "restored_feed";
+    return "no_change";
 }
 
 /* ══════════════════════════ v2 §2.2：apply 判据 ══════════════════════════ */
