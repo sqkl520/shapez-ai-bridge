@@ -479,7 +479,28 @@ const LEGAL_VALUES = Object.freeze({
              *    而不是硬编码 "right" —— 硬编码就是第二份真值。 */
             const w = wasteRolesOf("cutter");
             const waste = w && w.length ? `   trash after a cutter must use port "${w.join('" or "')}" (that is the waste side; the other output is the kept half)` : "";
-            return `building[].kind ∈ {${names.join(" | ")}}   ("belts are not a building here")${waste}`;
+            /* ★ 删掉 `("belts are not a building here")`（2026-11-25）★
+             *
+             * 同一张卡片的 summary 明明写着「`building="belt"` 保持每格拓扑（修 rv）」，
+             * 这一行却紧跟其后说「belts 在这里不是建筑」—— 卡片自己教错了自己，
+             * 而它是模型能读到的**唯一**反证。
+             *
+             * 真约束是什么（`contract.mjs` 的 `validateReplaceRunArgs`）：
+             *   · `building:"belt"` / `["belt"]` 单元素 ⇒ `mode:"belt"`，合法；
+             *   · 多元素数组里再出现 `"belt"` ⇒ `bad_type: 数组里不能再出现 "belt"`
+             *     （它走逐格 rv 反解，和「一台主动机器 + trash」的语义混不起来）。
+             * 所以正确措辞是「belt 必须是**整值**」，不是「不是建筑」。
+             *
+             * 为什么**等长级地**只换这一句：S2 是固定项，每多 1 字符都从带子 /
+             * CAPACITY 的名额里抢；这行只换词不加句，预算影响是 −2 字符。
+             *
+             * ⚠️ 2026-12-08（O1）：这里曾写「belt 形态另有下面 `when:` 的第二行」——
+             * 那条 `when:` 已删除（理由见 renderCard 里的墓碑注释），现在 belt 形态的
+             * 写法线索只剩：本行「整值」约束 + summary 的「保持每格拓扑（修 rv）」
+             * + `params:` 里 `opts.facing:Face|{entry?,exit?}` 的类型旁证。
+             * 对象形态示例的正确落点是 S4 的 BELT_HANDOFF_REJECTED hint（按需渲染），
+             * 不是这里再补一句（重复付账）。 */
+            return `building[].kind ∈ {${names.join(" | ")}}   ("belt" must be the only entry)${waste}`;
         } catch { return null; }
     },
 });
@@ -513,9 +534,38 @@ function renderCard(name, opts = {}) {
      * 折中：默认**不加**（`opts.includeWhen` 缺省 false），调用方在预算宽裕时
      * 显式打开。这样：
      *   · 默认档的渲染与加这个字段之前**逐字节相同**（D1/D2/B6 全部不受影响）；
-     *   · 生产路径（16000/4600）打开它，模型拿得到「该用」这个新信息。
+     *   · 生产路径（`loop.mjs:4373` 的 `prompt_tokens_max: 5300`，≥5000）打开它，
+     *     模型拿得到「该用」这个新信息。
+     *     ⚠️ 别被旧注释的「4600」误导：那是 `loop.mjs` 的历史值，现已是 5300
+     *     （`prompt_resource.test.mjs:307` 的 R10c 仍写着 4600，属陈旧文案）。
      * 用 `blocks.when_lines_shown` 记录它到底进没进 prompt —— 与 CAPACITY 同口径。 */
     const useFor = (opts.includeWhen === true && spec.whenToUse && spec.whenToUse[0]) || "";
+    /* ── 墓碑：replace_run 的第二条 `when:`（belt 形态示例）已于 2026-12-08 删除（O1）──
+     *
+     * 它 2026-11-25 被加在这里，形态是 `whenToUse[1] + BELT_WHEN_EX`（渲染后 236 字符，
+     * S2 固定项净 +237），门控沿用 `includeWhen`。删除的理由：
+     *
+     *   · **它违反了「加一段新信息永远不许让已有信息变少」**：S2 是固定项，
+     *     而 HUB stored / CAPACITY / 带子表都排在截断瀑布的下游按剩余硬空间抢名额
+     *     （`prompt.mjs` 的 s3HubStored 块用 `s1.length + user.length + 2 + text.length
+     *     <= targetChars` 判定）。等长填充对照（PAD 臂，141 个 z）在 573/573 份真实快照上
+     *     与改动前逐字节同指标 ⇒ 代价只与字符数有关、与文案无关；
+     *     +1 字符探针就能翻转数条 HUB / 数十条带子的在场。刀尖版式上，任何正长度插入
+     *     都无法严格满足这条纪律。
+     *   · **它从未上过线**：581 份 transcript 里这行文本 0 命中（它写于 2026-11-25，
+     *     最新 run 是 2026-11-24）。教学收益与预算代价都没有任何上线后的实测。
+     *   · 它是整份 prompt 里唯一一处**对象形态 `{entry,exit}` facing 的可执行示例**，
+     *     外加半句「邻居反解被拒时 facing 必给」—— 这是删除的**真实代价**，不粉饰。
+     *     正确落点是 S4 的 BELT_HANDOFF_REJECTED hint（按需渲染、零固定成本），
+     *     不是往 S2 每卡加固定字符（每轮都付截断税）。
+     *
+     * 契约里的单一真值 `MACRO_SPECS.replace_run.whenToUse[1]` **原样保留**（contract.mjs
+     * 不动），只是渲染层不再消费它 —— `prompt_render_guards.test.mjs` 的 P12 是反向守卫：
+     * 谁把这行重新渲染回去，P10/P12 会一起变红。
+     *
+     * 当年那段注释里记的账（+235 字符）与「字符串 facing 会把转弯带压成直带 rv0」
+     * 的警告仍然有效（`remove.mjs:1354` 的 `en = (ex + 2) % 4` 就是那处硬编码）——
+     * 若要恢复对象形态教学，别用字符串形态教转弯带。 */
     const lines = [
         `### ${name}`,
         sanitize(spec.summary).text.trim(),
@@ -2910,6 +2960,26 @@ function renderDiagnoses(diagnoses) {
          *
          * ⚠️ 这段必须放在 `PROCESSOR_REQUIRED` 的 `if` **外面** ——
          * 第一版插在里面，`code === "MACHINE_STARVED"` 永远为假，静默不生效。 */
+        /* ★ feed_color 的文本只写一份（2026-11-25，为「候选全失败」分支抽出来）★
+         *
+         * 它原来直接写在 feed_sources 的分支里，于是「feed_sources 为空」
+         * 就等于「颜色上下文整段消失」—— 120 个快照抽样里 13 个已经这样丢了
+         * （feed_sources 为空 + feed_color 非空）。
+         * 语义层新增 `feed_sources_blocked`（候选全部过不了预演）之后，
+         * 那条路径也会让 feed_sources 为空；若不拆开，就是**新增**一批同样的丢失。
+         * 抽成 suffix，两个分支各拼同一份，非 blocked 路径的输出**逐字节不变**。 */
+        const feedColorSuffix = (fc) => {
+            if (!fc || !Array.isArray(fc.want) || !fc.want.length) return "";
+            let out = `; this slot needs a PIGMENT — the goal needs ${fc.want.join("+")}`;
+            if (Array.isArray(fc.on_map) && fc.on_map.length) {
+                out += `; ore on this map: ${fc.on_map.join("/")}`;
+            }
+            if (Array.isArray(fc.must_mix) && fc.must_mix.length) {
+                out += `. ⚠️ ${fc.must_mix.join("/")} has NO ore — it can only come from a mixer cascade,`
+                    + ` so a miner of any other colour feeds the WRONG colour`;
+            }
+            return out;
+        };
         if (code === "MACHINE_STARVED" && Array.isArray(ev.feed_sources) && ev.feed_sources.length) {
             /* `disconnect` 是 `connect` 自己算出的「覆盖这条路径会让多少下游断供」。
              *
@@ -2930,19 +3000,7 @@ function renderDiagnoses(diagnoses) {
              *
              * 现在把三件事摊开：目标要哪几种、地图上有哪几种、哪几种只能靠合成。
              * 最后那句是关键：**白颜料没有矿，拉任何一条矿线都是在造错的东西**。 */
-            const fc = ev.feed_color;
-            if (fc && Array.isArray(fc.want) && fc.want.length) {
-                line += `; this slot needs a PIGMENT — the goal needs ${fc.want.join("+")}`;
-                if (Array.isArray(fc.on_map) && fc.on_map.length) {
-                    line += `; ore on this map: ${fc.on_map.join("/")}`;
-                }
-                if (Array.isArray(fc.must_mix) && fc.must_mix.length) {
-                    line += `. ⚠️ ${fc.must_mix.join("/")} has NO ore — it can only come from a mixer cascade,`
-                        + ` so a miner of any other colour feeds the WRONG colour`;
-                } else if (fc.want.length) {
-                    line += "";
-                }
-            }
+            line += feedColorSuffix(ev.feed_color);
             line += `; nearest sources with a free output: `
                 + ev.feed_sources.map(s => {
                     const cost = typeof s.disconnect === "number"
@@ -2951,6 +3009,36 @@ function renderDiagnoses(diagnoses) {
                     const mix = s.mustMix ? ", 造缺失色" : "";
                     return `${s.handle}(${s.type}, ${s.d}格${cost}${mix})`;
                 }).join(", ");
+        } else if (code === "MACHINE_STARVED" && ev.feed_sources_blocked) {
+            /* ★ 候选全部过不了预演 —— 不许再印 nearest sources（2026-11-25）★
+             *
+             * 语义层把 `feed_sources` 整段置空时，上面那个 `if` 为假 ⇒ 这一段
+             * 一个字都不打印。只置空不加分支，等于把「一条注定被拒的建议」
+             * 换成「零建议」，而 MACHINE_STARVED 的 hint 至今无条件叫模型
+             * 「把这一路接上」—— 那正是必被拒的那个动作。
+             *
+             * ★ 必须按 `reason` 分档，不能一句通吃 ★
+             *   `slot_has_belt_no_cargo`：缺料槽上**已经有一条空带子**（上/下游断了）；
+             *   `all_sources_rejected`  ：槽可能是**空格**，只是所有候选源都过不了预演。
+             *   同一句话覆盖这两种会让 prompt 断言一个不存在的事实（「这格上有一条带子」
+             *   对空格是假的）。
+             *
+             * ★ 不许说「connect 就行」★
+             * 该端口被占时 `connect` 无论带子里有没有货都报 `target_already_fed`
+             * （`portFedKind` 只看几何、不看货），唯一的解是 `opts.rebind:true`，
+             * 而它会剪断这个口当前喂的那条线 —— 代价必须一起说，不能只给开关。
+             *
+             * 写在 evidence 区而不是只写进 hint：hint 有 180 字符硬截断，
+             * 而 MACHINE_STARVED 的 hint 本身就已经很长。 */
+            line += feedColorSuffix(ev.feed_color);
+            const why = ev.feed_sources_blocked;
+            const reason = (why && typeof why.reason === "string") ? why.reason : null;
+            line += (reason === "slot_has_belt_no_cargo")
+                ? "; this slot's cell already holds a belt with no cargo — the break is upstream,"
+                    + " so another connect here is rejected; trace who should feed that belt"
+                    + " (opts.rebind:true overrides, but it cuts what that port feeds now)"
+                : "; every candidate source failed the preflight — connecting here needs"
+                    + " opts.rebind:true, which cuts what that port feeds now; check the upstream line first";
         }
         /* WRONG_SHAPE_AT_HUB：病在上游，不在入口（v2 §4 的那句必须出现） */
         if (code === "WRONG_SHAPE_AT_HUB") {
@@ -3263,34 +3351,150 @@ function renderLastRound(lastRound) {
      *
      *   · 用**句柄**（`B149`）而不是 uid —— 模型在 S3 段认的就是这个；
      *   · 报**入口/出口方位变化**而不是裸数字（`in left, out bottom` 比 `rv 2→0` 可读）；
+     *   · 每条后面接**后果**（`feeds C4` / `dead-ends`）—— 只有方向增量时，
+     *     模型没法判断「这算不算我的锅」（它的驳回理由正是这个），见 T1；
      *   · 最多 3 条、每条 1 行：预算硬，且第 4 条之后的信息量急剧下降；
      *   · 放在 `consequences of last round's calls` **之前** ——
      *     「你没写但世界变了」比「宏自己算出的后果」更意外，也更该先被看见。 */
     const reo = lastRound.belt_reorient;
     if (reo && Number.isInteger(reo.count) && reo.count > 0 && Array.isArray(reo.items)) {
         const fmtDir = d => (typeof d === "string" && d) ? d : "?";
+        /* 后果短语：一个词说清「货最后落在谁手里」，供下面 one() 拼接。
+           `null` / 缺字段 / 认不出的 kind ⇒ `untraced`（不猜）。
+           把「算不出来」写成 `dead-ends` 就是撒谎，而这条读数的全部价值在于**可信** ——
+           模型 2026-11-25 的驳回理由逐字是
+             "The rewritten belts are not identified as feeding a machine"。
+           ★ 该字段由 verify.mjs 的 `reorientedBelts` 产出；缺了（旧 transcript /
+             没算）时整段退回旧口径，不抛、不留空的「→?」。 */
+        const consText = c => {
+            /* 单侧缺失 / 非对象：与 `kind:"unknown"` 同一个词 —— 这一侧**没算出来**。
+               用 `?` 会和「方位不明」（上面 `fmtDir` 的 `?`）撞成同一个字形，
+               模型分不清是「缺少数据」还是「渲染坏了」。 */
+            if (!c || typeof c !== "object") return "untraced";
+            const h = (typeof c.handle === "string" && c.handle) ? c.handle : null;
+            if (c.kind === "machine") {
+                if (!h) return "feeds a machine";
+                if (c.accepted === false) return `hits ${h} (no port)`;
+                /* `accepted` 缺失（null）时**不断言**「在喂」——那句话是供给判据，
+                   而供给判据只在 `accepted===true` 时成立。实测不会走到（verify 侧
+                   对 machine 恒给布尔），但这条纹是给「以后有人改了 verify」留的。 */
+                if (c.accepted !== true) return `ends at ${h}`;
+                return `feeds ${h}`;
+            }
+            if (c.kind === "trash") return h ? `dumps ${h}` : "dumps into a trash";
+            if (c.kind === "empty") return "dead-ends";
+            if (c.kind === "cycle") return h ? `loops back to ${h}` : "loops back";
+            if (c.kind === "belt") return "into a belt line";
+            /* 算不出来**也要说出来**：`?` 与「没数据」长得一样，而这两件事
+               在决策上不同 —— 一个是「不知道」，一个是「没测」。 */
+            return "untraced";
+        };
         const one = it => {
             const name = it && it.handle ? it.handle : (it && Number.isInteger(it.uid) ? `belt#${it.uid}` : "belt?");
             const eb = it && it.entry ? fmtDir(it.entry.before) : "?";
             const ea = it && it.entry ? fmtDir(it.entry.after) : "?";
             const xb = it && it.exit ? fmtDir(it.exit.before) : "?";
             const xa = it && it.exit ? fmtDir(it.exit.after) : "?";
+            /* 后果（2026-11-25）：这条带子改前 / 改后各自把货送到哪。
+               只有 verify 侧算出来时才渲染；缺 `consequence`、或**两侧都是 null**
+               （算了但两侧都算不出来）时**整段不出现** —— 不留一个空的「? → ?」。 */
+            const cn = it && it.consequence;
+            const hasSide = !!(cn && typeof cn === "object"
+                && ((cn.before && typeof cn.before === "object")
+                    || (cn.after && typeof cn.after === "object")));
+            const tail = hasSide
+                ? ` · ${consText(cn.before)} → ${consText(cn.after)}`
+                : "";
             /* 只有方位算得出来时才用「in/out」讲法；否则退回 r/rv 数字（不猜）。 */
             if (eb !== "?" && ea !== "?" && xb !== "?" && xa !== "?") {
-                return `${name}: in ${eb}→${ea}, out ${xb}→${xa}`;
+                return `${name}: in ${eb}→${ea}, out ${xb}→${xa}${tail}`;
             }
             const rb = it && it.before ? it.before : {};
             const ra = it && it.after ? it.after : {};
-            return `${name}: r ${rb.r}→${ra.r}, rv ${rb.rv}→${ra.rv}`;
+            return `${name}: r ${rb.r}→${ra.r}, rv ${rb.rv}→${ra.rv}${tail}`;
         };
-        lines.push("reoriented belts (the game rewrote these — no op asked for it):");
-        for (const it of reo.items.slice(0, 3)) lines.push(`  · ${one(it)}`);
+        /* 排序：**真的断了供给的那几条先出现**。`impact` 由 verify 侧算，这里只读；
+           没有 consequence（旧数据 / 缺 obs）时保持原顺序，不猜。
+           `unknown` 排在 `restored_feed` 之前：算不出来的那条比「确实是改善」更该先被看见，
+           因为它是唯一可能藏着事故的条目（而 lead 会按下面第 2 档明说「算不出来」）。 */
+        const kindOf = c => (c && typeof c === "object") ? (c.kind || null) : null;
+        const impactOfIt = it => {
+            const cn = it && it.consequence;
+            if (!cn || typeof cn !== "object") return null;
+            /* 两侧都是 null（算了但都算不出来）= 这条**没有**可用后果，不是 unknown 指控。 */
+            const hasSide = (cn.before && typeof cn.before === "object")
+                || (cn.after && typeof cn.after === "object");
+            if (!hasSide) return null;
+            /* ★ 渲染侧的兜底：任一侧是 `unknown` ⇒ 一律当 unknown（2026-11-25）★
+             *
+             * verify 侧把 `runEnd` 的 `truncated`（走链被 512 条上限截断）映射成
+             * `kind:"unknown"`，而它的 `impactOf` 只看「侧A在喂 / 侧B不在喂」，
+             * 于是「改前 feeds C4、改后 unknown」会被算成 `broke_feed` ——
+             * 那句话是**指控**，而事实只是「没走完链」。
+             *
+             * 渲染层是最后一站，所以在这里再挡一次：只要有一侧 unknown，
+             * 不管 impact 字段写的是什么，都降级成 unknown ⇒ lead 走
+             * 「could not be traced」，两个方向都不撒谎。
+             * （verify 侧把 truncated 单独分桶之后，这条兜底是无害的冗余。） */
+            if (kindOf(cn.before) === "unknown" || kindOf(cn.after) === "unknown") return "unknown";
+            return cn.impact || null;
+        };
+        const rank = it => {
+            const k = impactOfIt(it);
+            if (k === "broke_feed") return 0;
+            if (k === "unknown") return 1;
+            if (k === "restored_feed") return 2;
+            return 3;
+        };
+        const shownItems = reo.items.slice().sort((p, q) => rank(p) - rank(q)).slice(0, 3);
+        /* 段头保留 `reoriented belts` 这个子串：它是 `reorient.test.mjs` R8 的锚，
+           也是模型在 S3 里找句柄时的线索。压缩的是修饰语，不是关键词。 */
+        lines.push("BEFORE YOU CHOOSE — reoriented belts:");
+        for (const it of shownItems) lines.push(`  · ${one(it)}`);
         if (reo.count > 3) lines.push(`  (+${reo.count - 3} more)`);
-        /* 只说**这意味什么**，不给修法：修法是诊断与模型的事。
-           但必须说清「如果这几条在关键链上，你的计划就比你想的多改了东西」——
-           否则模型会把它们当成噪音（这正是 `stranded-items-unknown` 被淹没的方式）。 */
-        lines.push("  ⇒ You did not declare these. The game recomputes belts next to anything you"
-            + " place/remove. If one of them was feeding a machine, your change broke it.");
+        /* ★ 段尾：指令语气 + `candidates:`（2026-11-25）★
+         *
+         * 这一段原本是整份 prompt 里**唯一**不带 `candidates:` 的信息块，而其余每一条
+         * 会被执行的信息都带。实测：保留原文（日志语气）时 15 个配置 **0/39** 被处理；
+         * 改成指令语气后 **7/15**（Fisher 单尾 p=3.6e-5）。所以这里要给
+         * 「动作 + 候选宏」，而不是「这意味着什么」。
+         *
+         * 领头句按**算出来的 impact** 分四档 —— 不是一律宣称「你弄断了」：
+         *   · `broke_feed`   → 指控 + 修法；
+         *   · `unknown`      → **不许**说 broke，也**不许**说 no feed lost
+         *                      （走链被截断 / 一侧算不出来时，那两句都是谎）；
+         *   · 全部 `no_change` / `restored_feed` → 明确「没丢供给」；
+         *   · 一条 consequence 都没有（旧 transcript / 缺 obs）→ 中性祈使句。
+         *
+         * 候选里的句柄 / 方位取**真的那一条**（断了供给的排最前），不是占位符 `B7`；
+         * 方位取**改前**那一对 —— 要恢复的就是它。
+         *
+         * ⚠️ 必须对象形态 `{entry,exit}`：字符串形态会被 `replaceRun` 当成「直带」
+         * （`en = (ex + 2) % 4` 是硬编码的），实测 39/39 条转弯带子全被压成 rv0 ——
+         * 在候选里写字符串形态 = 教模型把转弯带改成直带。
+         * ⚠️ `$path_of` 只收**带引号的句柄字符串**：裸 `B1` 报 REF_SHAPE。 */
+        const broken = shownItems.find(it => impactOfIt(it) === "broke_feed") || null;
+        const anyUnknown = shownItems.some(it => impactOfIt(it) === "unknown");
+        const allDefinite = shownItems.length > 0
+            && shownItems.every(it => {
+                const k = impactOfIt(it);
+                return k === "no_change" || k === "restored_feed";
+            });
+        const top = broken || shownItems[0] || null;
+        const th = (top && typeof top.handle === "string" && top.handle) ? top.handle : null;
+        const teb = top && top.entry ? fmtDir(top.entry.before) : "?";
+        const tex = top && top.exit ? fmtDir(top.exit.before) : "?";
+        const cand = (th && teb !== "?" && tex !== "?")
+            ? ` candidates: replace_run{building:"belt",region:{$path_of:["${th}"]},opts:{facing:{entry:${teb},exit:${tex}}}}`
+            : ' candidates: replace_run{building:"belt",region:{$path_of:["<handle>"]},opts:{facing:{entry:<old entry>,exit:<old exit>}}}';
+        const lead = broken
+            ? "a fed line is now a dead-end = you broke it. Restore:"
+            : (anyUnknown
+                ? "one of these feeds could not be traced; check it before acting:"
+                : (allDefinite
+                    ? "no feed lost; restore the old direction with:"
+                    : "restore the old direction if needed:"));
+        lines.push(`  ⇒ You did not declare these; ${lead}${cand}`);
     }
     /* ★ 上一轮那些宏**算出来的后果**（P17 §6.1）★
      *
