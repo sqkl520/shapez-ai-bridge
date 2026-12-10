@@ -36,3 +36,45 @@
 1. **§18 任务清单**：本轮清单已立并逐格推进。
 2. **§14 多 Agent 分工**：路径清洗是「逐行可验证的机械替换」但涉及 27 个文件——按 14.5 第 2 问（多 agent 会不会碰同一文件）判**主线程自己做**；需要调查判断的三项（D 盘盘点、ledger 修复、CI 评估）派 workflow。
 3. **检查器已知误报**：check-repo 对 `D: 表格列`、`E: 正则`、`C:1/12` 这类模式有误报（§9.3.1 已声明「待人工判定」），本轮所有 [7] 报点都逐行打开核实后才动手，没有盲替。
+
+## Workflow 三项结论（2026-12-11，6 agent 全部完成、验证通过）
+
+### delivery-ledger 修复（已提交 2997b30）
+
+根因：`buildLedger` 声明 3 个形参，但 2b 项的 `extra()` 闭包引用了第四个变量
+`builtDiagnoses`（只存在于 `rebuildPrompt` 返回的 `meta.diagnoses`）。extra 懒执行，
+所以 rebuildPrompt 正常打印、buildLedger 第一轮建表才炸。最小修复 2 处，
+真实快照三轮账本表全部产出。验证 agent 另发现一个**既有**外观 bug（--sections
+第二段起 size 列 NaN，HEAD 同样有），未修，记录在此。
+
+### CI 门禁评估（只评估，未实施）
+
+结论：**不建议上 eslint/biome**。145 个 src .mjs 实测无分号 100%、4 空格 146/147、
+0 CRLF、0 尾随空白——代码比格式化器输出还整齐，装 linter 是用 241 条存量违规换
+近零收益，正好踩中《代码风格规范》§四「不允许上有存量违规的全量门禁」。
+真实风险是「新红灯混进已知 28 条失败里没人发现」。建议（未实施，待用户拍板）：
+最小 CI workflow = selftest:bridge(19) + selftest:mcp(97)（今天就是绿的）+
+「node --test 失败集合必须恰好等于审计过的 28 条名单，多一条少一条都红」的基线闸；
+等 T5 落地、基线清零后删名单转全绿门禁。评估中顺带发现两个真问题：
+`loop.mjs:966` 重复的 `report:` 键（同值无害但真）、`loop.mjs:822` `GOAL_TARGET`
+死常量（grep 全仓 0 引用）——均未修。
+
+### D 盘空间盘点（只报不删，验证 agent 抽查后修正了两处数字）
+
+- 基线：477G 总量，已用 466G，可用 12G。
+- **① 档（不问就能清，约 14.7GB）**：new-api gobuild 3.86G + web/node_modules 1.32G +
+  gogorm 测试 exe 0.34G；rea/rea680 node_modules 0.96G；sessionvault node_modules 1.07G
+  （其 win-unpacked 386M 被验证 agent 从 YES 降为 ASK——含 exe 和自动更新清单）；
+  dsh-fcl FCL/build 1.25G；hyperframes 0.40G；Tulpa .venv 0.28G；BlackBoxPro loom-cache
+  ~0.36G；Java/gradle 重复 zip 0.39G；**CloudMusic Cache 4.35G**。
+- **② 档（已证实字节级重复，保一份省 5.4GB）**：SAKURA zip 双份 2.24G、world.zip 1.37G、
+  047-Blender zip 0.67G、图片.zip 0.47G、QQ 录屏 0.40G、FeverGames 三版本 ~1.1G。
+  （只对了字节数和 mtime，未跑哈希。）
+- **③ 档（ASK，落地可回收 60GB 级）**：dsh-fcl output **50 个** APK 7.85G（报告原写
+  104 个是含非 APK 文件的目录条目数，验证 agent 修正）+ 隔离区 1.9G；Thunder 测试沙盒
+  4.7G；opencode/chatgpt-desktop 证据 JSON 3.0G；HarnessResearch 第三方克隆 4.1G
+  （25 个条目）；_ai-workspace _memtest 2.8G（10 个 MC 服务器测试副本）；QQ 媒体
+  （Thumb 10.1G + Emoji 7.0G）；.minecraft versions 14.7G；yinghha 逆向区 6.8G。
+- **NO（不动）**：Steam 88G / NTE 92G / Adobe / IDE——用户主动装的内容。
+- 未验证部分：QQ 分项 du 三次超时只有总量；重复对未跑哈希；VSS 卷影占用读不到；
+  D:/Server 只测到部分；C 盘未盘。
