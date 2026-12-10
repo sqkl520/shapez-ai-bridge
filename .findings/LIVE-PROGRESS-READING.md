@@ -202,7 +202,7 @@ commit 声称有两处可观测性：`blocks.progress_shown` / `blocks.progress_
 
 ```
 bash tools/start-bridge.sh
-powershell -ExecutionPolicy Bypass -Command "Start-Process 'D:\Steam\steamapps\common\shapez.io\shapezio.exe'"
+powershell -ExecutionPolicy Bypass -Command "Start-Process '<游戏安装目录>\shapezio.exe'"
 #   → 约 15s mod 连上，status.in_game=false（主菜单）
 # 加载实验存档：load_save { internal_id: "7c93b3dd…" }，同时循环 ensureWindowAwake
 #   （loop.mjs / kit.mjs 的 waitInGame 那套；注意 load_save 中途会 ECONNRESET，属正常重连）

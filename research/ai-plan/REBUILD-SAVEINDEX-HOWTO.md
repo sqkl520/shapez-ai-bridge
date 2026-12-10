@@ -62,7 +62,7 @@ console.log(JSON.stringify({ids, dry_run:true}));
 ### 第 2 步：启动游戏
 
 ```powershell
-Start-Process -FilePath 'D:\Steam\steamapps\common\shapez.io\shapezio.exe' -WorkingDirectory 'D:\Steam\steamapps\common\shapez.io'
+Start-Process -FilePath '<游戏安装目录>\shapezio.exe' -WorkingDirectory '<游戏安装目录>'
 ```
 
 等 mod 连上（`curl http://127.0.0.1:7777/health` → `mod_connected: true`）。

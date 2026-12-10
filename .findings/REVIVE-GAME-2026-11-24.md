@@ -65,8 +65,8 @@ TCP  127.0.0.1:7777  0.0.0.0:0  LISTENING  18480
 ### 2.1 正常启动（照仓库既有做法）
 
 ```
-powershell Start-Process 'D:\Steam\steamapps\common\shapez.io\shapezio.exe' \
-  -WorkingDirectory 'D:\Steam\steamapps\common\shapez.io'
+powershell Start-Process '<游戏安装目录>\shapezio.exe' \
+  -WorkingDirectory '<游戏安装目录>'
 → shapezio PID 6968, 06:06:53 起
 ```
 
@@ -98,7 +98,7 @@ Error: Steam initialization failed. Steam is not running.
 
 1. 启动 Steam 客户端：
    ```
-   powershell Start-Process 'D:\Steam\Steam.exe' -ArgumentList '-noreactlogin'
+   powershell Start-Process '<Steam 可执行文件>' -ArgumentList '-noreactlogin'
    → steam PID 15304
    ```
 2. 对卡住的错误框**正常关闭**（`WM_CLOSE`，绝不 `Stop-Process -Force` / `taskkill`）：
@@ -224,11 +224,11 @@ page_visible/focused: true / true
 powershell -Command "Get-Process steam -ErrorAction SilentlyContinue"
 #    空 → 先启动它，再启动游戏；否则 shapez 主进程会抛 Steam initialization failed 并卡在 Error 框
 
-powershell Start-Process 'D:\Steam\Steam.exe' -ArgumentList '-noreactlogin'
+powershell Start-Process '<Steam 可执行文件>' -ArgumentList '-noreactlogin'
 sleep 15
 
 # 1) 启动游戏
-powershell -Command "Start-Process -FilePath 'D:\Steam\steamapps\common\shapez.io\shapezio.exe' -WorkingDirectory 'D:\Steam\steamapps\common\shapez.io'"
+powershell -Command "Start-Process -FilePath '<游戏安装目录>\shapezio.exe' -WorkingDirectory '<游戏安装目录>'"
 
 # 2) 等 mod（约 10s）
 until curl -s http://127.0.0.1:7777/health | grep -q '"mod_connected":true'; do sleep 2; done

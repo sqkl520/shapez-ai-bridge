@@ -54,7 +54,7 @@ bridge PID 42228, 监听 127.0.0.1:7777, uptime > 3.8h
                       "blueprint","screenshot","save","new_game","entity_snapshot","tx",
                       "delete_by_uid"],"allow_write":true,"allow_step":true}
 游戏 PID 29468（主线程 2026-10-30 拉起，之前没开）
-  路径 D:\Steam\steamapps\common\shapez.io\shapezio.exe
+  路径 <游戏安装目录>\shapezio.exe
   当前在**主菜单**（in_game:false）
 mod: %APPDATA%\AppData\Roaming\shapez.io\mods\shapez-ai-bridge.js
 mod 设置: {"ws_url":"ws://127.0.0.1:7777/mod","allow_step":true,"allow_write":true,"max_entities":20000}

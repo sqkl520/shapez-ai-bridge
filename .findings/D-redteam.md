@@ -49,7 +49,7 @@ stored_delta 22 个键全部为 0
 **「step 期间 productionAnalytics 不 update，切片不轮转」不成立 —— 这个 bug 早就修好了，而且已部署。**
 
 - 源码 `src/mod/shapez-ai-bridge.js:4139-4145`：`for (let i=0;i<ticks;++i){ root.time.performTicks(...); root.productionAnalytics.update(); }`
-- **实际部署的 mod**（`C:\Users\Administrator\AppData\Roaming\shapez.io\mods\shapez-ai-bridge.js`）第 **4108-4109 行**有一模一样的调用 —— 不是「修了但没部署」。
+- **实际部署的 mod**（`<本机用户目录>\AppData\Roaming\shapez.io\mods\shapez-ai-bridge.js`）第 **4108-4109 行**有一模一样的调用 —— 不是「修了但没部署」。
 - 对照游戏主循环 `recon/upstream-full/src/js/game/core.js:284-293`，每帧也是 `performTicks` + `productionAnalytics.update()`；切片轮转在 `production_analytics.js:128-133`，超过 `analyticsSliceDurationSeconds`（正式版 10 秒，`core/config.js:66`）就 `startNewSlice()`。
 
 我还做了**不依赖 step 的实时对照**：以 `speed=regular` 实时跑，`status.tick` 在 30 实测秒内精确前进 30.02 游戏秒（1× 无失真），期间 `produced_total` 仍为空。所以**不是 step 把逻辑弄坏了**，是产线本身没在产出。

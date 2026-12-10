@@ -70,7 +70,7 @@ const CONSOLE_STUB = {
         claude_desktop_config_path: "C:\\Users\\you\\AppData\\Roaming\\Claude\\claude_desktop_config.json",
     }),
     env: async () => ({
-        game: { found: true, dir: "D:\\Steam\\steamapps\\common\\shapez.io", source: "vdf", running: true, exe_ok: true, asar_ok: true, steam_installed: true },
+        game: { found: true, dir: "<游戏安装目录>", source: "vdf", running: true, exe_ok: true, asar_ok: true, steam_installed: true },
         mods_dir: { path: "C:\\Users\\you\\AppData\\Roaming\\shapez.io\\mods", exists: true, writable: true },
         mod: { installed: true, path: "C:\\Users\\you\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js", sha256_repo: "a1b2c3d4e5f60718293a4b5c6d7e8f90", sha256_installed: "a1b2c3d4e5f60718293a4b5c6d7e8f90", match: true, backup_count: 2 },
         repo: { root: "D:\\shapez-ai-bridge", mod_source_exists: true, mod_version: "0.1.0" },

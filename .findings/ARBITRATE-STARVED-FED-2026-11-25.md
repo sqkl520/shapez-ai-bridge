@@ -333,14 +333,14 @@ D 的 (1) 会让模型停止 connect 一个本该 connect 的槽。**
 ## 6. 证据文件（绝对路径）
 
 ```
-D:\Projects\rea\Project work\shapez\src\agent\loop\semantic.mjs:3555    cellHasCargo（看货）
-D:\Projects\rea\Project work\shapez\src\agent\loop\semantic.mjs:3576    nFed>0 门槛（漏掉 0/2 根因）
-D:\Projects\rea\Project work\shapez\src\agent\loop\semantic.mjs:3899    feed_sources 只记 ok 的结果
-D:\Projects\rea\Project work\shapez\src\agent\loop\semantic.mjs:4060    hint 无条件说"connect 到这一口"
-D:\Projects\rea\Project work\shapez\src\agent\macros\connect.mjs:1942   portFedKind（看几何）
-D:\Projects\rea\Project work\shapez\src\agent\macros\connect.mjs:1275   target_already_fed 的过滤点
-D:\Projects\rea\Project work\shapez\src\agent\loop\prompt.mjs:2912       feed_sources 的渲染位
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261123135733-fe21\
+src\agent\loop\semantic.mjs:3555    cellHasCargo（看货）
+src\agent\loop\semantic.mjs:3576    nFed>0 门槛（漏掉 0/2 根因）
+src\agent\loop\semantic.mjs:3899    feed_sources 只记 ok 的结果
+src\agent\loop\semantic.mjs:4060    hint 无条件说"connect 到这一口"
+src\agent\macros\connect.mjs:1942   portFedKind（看几何）
+src\agent\macros\connect.mjs:1275   target_already_fed 的过滤点
+src\agent\loop\prompt.mjs:2912       feed_sources 的渲染位
+research\ai-plan\runs\r-20261123135733-fe21\
     obs-last.json / items-last.json / production-last.json
 ```
 

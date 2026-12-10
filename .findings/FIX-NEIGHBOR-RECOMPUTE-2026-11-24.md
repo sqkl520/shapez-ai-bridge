@@ -376,10 +376,10 @@ max_resources:20000`）—— 这是 v2 §2.4 那条「两份 obs 取数口径�
 ## 8. 产出清单（绝对路径）
 
 ```
-D:\Projects\rea\Project work\shapez\src\agent\loop\verify.mjs          reorientedBelts() + verifyRound 接线
-D:\Projects\rea\Project work\shapez\src\agent\loop\prompt.mjs          ## LAST ROUND 的 reoriented belts 段
-D:\Projects\rea\Project work\shapez\src\agent\loop.mjs                 handles 透传 + transcript + 下一轮 prompt
-D:\Projects\rea\Project work\shapez\src\agent\loop\reorient.test.mjs   13 条测试（新增）
+src\agent\loop\verify.mjs          reorientedBelts() + verifyRound 接线
+src\agent\loop\prompt.mjs          ## LAST ROUND 的 reoriented belts 段
+src\agent\loop.mjs                 handles 透传 + transcript + 下一轮 prompt
+src\agent\loop\reorient.test.mjs   13 条测试（新增）
 ```
 
 未改动：`src/mod/shapez-ai-bridge.js`（一个字节都没动 —— 这就是「不用重新 patch」的证据）。

@@ -179,15 +179,15 @@
   - **`.findings/` 下同名文件可能被并发 agent 覆盖** —— 见 counterEvidence 第 5 条。
 
 - **files**：
-  - `D:\Projects\rea\Project work\shapez\src\agent\loop\prompt.mjs:3224-3260`
+  - `src\agent\loop\prompt.mjs:3224-3260`
     （`reoriented belts` 渲染 —— 日志语气的来源）
-  - `D:\Projects\rea\Project work\shapez\src\agent\loop\prompt.mjs:460-486`
+  - `src\agent\loop\prompt.mjs:460-486`
     （`replace_run` 的 `legal values` 行，`"belts are not a building here"` 的硬编码来源）
-  - `D:\Projects\rea\Project work\shapez\src\agent\loop\verify.mjs:136-186`
+  - `src\agent\loop\verify.mjs:136-186`
     （`reorientedBelts`：只产方向增量、不产上下游/后果 —— 第 2 层的根）
-  - `D:\Projects\rea\Project work\shapez\src\agent\loop.mjs:5210`
+  - `src\agent\loop.mjs:5210`
     （`belt_reorient` 进 transcript）
-  - `D:\Projects\rea\Project work\shapez\.findings\LIVEVERIFY-REORIENT-2026-11-25.md`（被复核的上一轮）
+  - `.findings\LIVEVERIFY-REORIENT-2026-11-25.md`（被复核的上一轮）
 
 ---
 

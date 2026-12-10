@@ -487,22 +487,22 @@ node research/ai-player/proto/solver.mjs "CwCwCwCw" --colors red,green,blue --ma
 **证据文件（绝对路径）**
 
 ```
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261123135733-fe21\
+research\ai-plan\runs\r-20261123135733-fe21\
     obs-last.json / items-last.json / production-last.json / transcript.jsonl
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261124092748-a764\transcript.jsonl
+research\ai-plan\runs\r-20261124092748-a764\transcript.jsonl
     修复（f30bcdb）之后仍然撞 C4.upper 的那次
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261116134236-36b2\transcript.jsonl
+research\ai-plan\runs\r-20261116134236-36b2\transcript.jsonl
     ORPHAN_MACHINES 让模型删掉唯一在产的 mixer#11803
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261115121125-264d\items-last.json
+research\ai-plan\runs\r-20261115121125-264d\items-last.json
     cyan 83 件在带上的最后一个快照
-D:\Projects\rea\Project work\shapez\.findings\C4-UPPER-WALL-2026-11-25.md
+.findings\C4-UPPER-WALL-2026-11-25.md
     192 条真调 LLM 样本的 77:0（我复核过：upper=77, lower=0）
-D:\Projects\rea\Project work\shapez\src\agent\loop\semantic.mjs:3554
+src\agent\loop\semantic.mjs:3554
     cellHasCargo —— 「喂」= 带上有没有货
-D:\Projects\rea\Project work\shapez\src\agent\macros\connect.mjs:1942
+src\agent\macros\connect.mjs:1942
     portFedKind —— 「喂」= 带存不存在（不看货）  ← 这两行的定义相反，是 §3.6 的根
-D:\Projects\rea\Project work\shapez\src\agent\loop\verify_runtime.mjs:897
+src\agent\loop\verify_runtime.mjs:897
     extendTicks=2400 / maxExtend=2 ⇒ effective_ticks=7200
-D:\Projects\rea\Project work\shapez\src\agent\loop\constants.mjs:294
+src\agent\loop\constants.mjs:294
     TICKS_MAX=24000 ⇒ 旧文档里的「每轮 40 秒」已经过时
 ```

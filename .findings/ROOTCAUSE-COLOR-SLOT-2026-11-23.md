@@ -427,24 +427,24 @@ painter 出口出现 `----CgCg`，`produced_total` 从 `{}` 变成
 ## 附：证据文件索引（全部绝对路径）
 
 ```
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261115141044-aba3\transcript.jsonl
+research\ai-plan\runs\r-20261115141044-aba3\transcript.jsonl
     第 1 轮 plan/apply 事件 —— destroys [14975,14976]，模型的 why/say
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261115140819-dcb5\obs-last.json
+research\ai-plan\runs\r-20261115140819-dcb5\obs-last.json
     最后一个 (-4,15)=belt#14976 的快照
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261115121125-264d\
+research\ai-plan\runs\r-20261115121125-264d\
     obs-last.json  —— 与 8b63 逐格比对只差三格
     transcript.jsonl —— r3 insert_machine 的 plan / apply / warnings
     production-last.json —— 最后一个有产出的快照
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261115121951-39ea\production-last.json
+research\ai-plan\runs\r-20261115121951-39ea\production-last.json
     全零产出的第一个快照
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261121190439-6190\transcript.jsonl
+research\ai-plan\runs\r-20261121190439-6190\transcript.jsonl
     11-21 的上游重建（35 ops / 35 applied / 后被 checkpoint 回滚）
-D:\Projects\rea\Project work\shapez\.findings\LIVE-E2E-2026-11-21.md
+.findings\LIVE-E2E-2026-11-21.md
     上面那次重建的完整记录（§4 逐 uid 归因、§5 货真的流了）
-D:\Projects\rea\Project work\shapez\src\agent\loop\semantic.mjs:3700-3768
+src\agent\loop\semantic.mjs:3700-3768
     MACHINE_STARVED 的判据，含「两路全空不报」那一行
-D:\Projects\rea\Project work\shapez\src\agent\macros\place.mjs:830-935
+src\agent\macros\place.mjs:830-935
     insert_machine 的 warnings 只覆盖自己 footprint 内的替换
-D:\Projects\rea\Project work\shapez\src\ai\belt-rules.mjs
+src\ai\belt-rules.mjs
     beltEntry / beltExit —— 逐格算方向用
 ```

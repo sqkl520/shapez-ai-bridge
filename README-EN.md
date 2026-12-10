@@ -22,6 +22,10 @@ A single-file official mod + a zero-dependency local bridge + an MCP server
 
 </div>
 
+> ⚠️ **This project is vibe-coded (AI-assisted development by a solo maintainer) and in early development**
+> Questions and suggestions are welcome via [Issues](https://github.com/sqkl520/shapez-ai-bridge/issues);
+> if you like it, a Star is appreciated ⭐
+
 > ⚠️ **This is an early snapshot, not a stable release**
 > The bridge, the mod and the MCP server all work end to end. **The closed-loop agent
 > cannot yet build a production line on its own.** What works and what does not is laid

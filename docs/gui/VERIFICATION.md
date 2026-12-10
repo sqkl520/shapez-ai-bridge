@@ -24,7 +24,7 @@
 - Chrome 与 Edge 均在（Chrome 优先）
 - 游戏 shapez.io 1.5.6 曾在运行（5 × shapezio.exe + 外部桥接占 7777/17778）；**验证中段用户退出游戏**（7777 关闭）——GUI 对"外部桥接"的行为改由自建桥接组覆盖
 - mods 目录已有 `shapez-ai-bridge.js`（sha 与仓库一致）与既有备份 `shapez-ai-bridge.js.bak-20261020-202532`（测试后均原样保留）
-- game_dir = `D:\Steam\steamapps\common\shapez.io`（注册表 `HKCU\Software\Valve\Steam\SteamPath=d:/steam`）
+- game_dir = `<游戏安装目录>`（注册表 `HKCU\Software\Valve\Steam\SteamPath=<steam 目录>`）
 - 测试前无 `bridge.config.json`、无 `gui/.gui-state.json`（测试后恢复原状）
 
 ## G4 · 回归（98 项旧断言）
@@ -79,13 +79,13 @@
 
 | 项 | 结果 | 判据 / 详情 | 证据 |
 |---|---|---|---|
-| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: D:\Projects\rea\Project work\shapez\docs\gui\logs\gui-server-7801-1792634570674.log |
+| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: docs\gui\logs\gui-server-7801-1792634570674.log |
 | S/token | **PASS** | GET / 含 <meta name=gui-token> | token len=32 |
 | S/healthz | **PASS** | GET /api/healthz 免 token（错误 token 也 200） | status=200 body={"ok":true,"gui_version":"0.1.0","uptime_s":0,"port":7801} |
-| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"D:\\Projects\\rea\\Project work\\shapez","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
+| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"<仓库根>","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
 | S/api_mcp_config | **PASS** | GET /api/mcp-config: command=node args=["<repo>/src/mcp/server.mjs"] | claude_cfg_path=%APPDATA%\AppData\Roaming\Claude\claude_desktop_config.json |
 | S/error_envelope | **PASS** | 404 错误统一体字段齐全（code/message/message_en/hint/detail/log_ref） | status=404 body={"error":{"code":"NOT_FOUND","message":"未知 API","message_en":"unknown api","hint":null,"detail":null,"log_ref":null}} |
-| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=D:\Steam\steamapps\common\shapez.io mod.match=true port.busy=false |
+| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=<游戏安装目录> mod.match=true port.busy=false |
 
 计数: PASS=7 FAIL=0 BLOCKED=0
 <!-- END:sec-B1 -->
@@ -95,13 +95,13 @@
 
 | 项 | 结果 | 判据 / 详情 | 证据 |
 |---|---|---|---|
-| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: D:\Projects\rea\Project work\shapez\docs\gui\logs\gui-server-7801-1792634570674.log |
+| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: docs\gui\logs\gui-server-7801-1792634570674.log |
 | S/token | **PASS** | GET / 含 <meta name=gui-token> | token len=32 |
 | S/healthz | **PASS** | GET /api/healthz 免 token（错误 token 也 200） | status=200 body={"ok":true,"gui_version":"0.1.0","uptime_s":0,"port":7801} |
-| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"D:\\Projects\\rea\\Project work\\shapez","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
+| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"<仓库根>","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
 | S/api_mcp_config | **PASS** | GET /api/mcp-config: command=node args=["<repo>/src/mcp/server.mjs"] | claude_cfg_path=%APPDATA%\AppData\Roaming\Claude\claude_desktop_config.json |
 | S/error_envelope | **PASS** | 404 错误统一体字段齐全（code/message/message_en/hint/detail/log_ref） | status=404 body={"error":{"code":"NOT_FOUND","message":"未知 API","message_en":"unknown api","hint":null,"detail":null,"log_ref":null}} |
-| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=D:\Steam\steamapps\common\shapez.io mod.match=true port.busy=false |
+| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=<游戏安装目录> mod.match=true port.busy=false |
 | B/B2 | **PASS** | 安装 exit_code=0, 文件与仓库 sha256 一致 | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} sha_match=true shaBefore=eb0fb09708f… |
 | B/B3 | **PASS** | 二次安装 exit=0；备份 5→7（新增 2） | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} file_stable=true |
 | B/B3.preexisting_bak | **PASS** | 测试前已有备份 shapez-ai-bridge.js.bak-20261020-202532 未被安装操作破坏 | sha=50626463006e73f… |
@@ -117,13 +117,13 @@
 
 | 项 | 结果 | 判据 / 详情 | 证据 |
 |---|---|---|---|
-| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: D:\Projects\rea\Project work\shapez\docs\gui\logs\gui-server-7801-1792634570674.log |
+| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: docs\gui\logs\gui-server-7801-1792634570674.log |
 | S/token | **PASS** | GET / 含 <meta name=gui-token> | token len=32 |
 | S/healthz | **PASS** | GET /api/healthz 免 token（错误 token 也 200） | status=200 body={"ok":true,"gui_version":"0.1.0","uptime_s":0,"port":7801} |
-| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"D:\\Projects\\rea\\Project work\\shapez","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
+| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"<仓库根>","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
 | S/api_mcp_config | **PASS** | GET /api/mcp-config: command=node args=["<repo>/src/mcp/server.mjs"] | claude_cfg_path=%APPDATA%\AppData\Roaming\Claude\claude_desktop_config.json |
 | S/error_envelope | **PASS** | 404 错误统一体字段齐全（code/message/message_en/hint/detail/log_ref） | status=404 body={"error":{"code":"NOT_FOUND","message":"未知 API","message_en":"unknown api","hint":null,"detail":null,"log_ref":null}} |
-| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=D:\Steam\steamapps\common\shapez.io mod.match=true port.busy=false |
+| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=<游戏安装目录> mod.match=true port.busy=false |
 | B/B2 | **PASS** | 安装 exit_code=0, 文件与仓库 sha256 一致 | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} sha_match=true shaBefore=eb0fb09708f… |
 | B/B3 | **PASS** | 二次安装 exit=0；备份 5→7（新增 2） | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} file_stable=true |
 | B/B3.preexisting_bak | **PASS** | 测试前已有备份 shapez-ai-bridge.js.bak-20261020-202532 未被安装操作破坏 | sha=50626463006e73f… |
@@ -141,13 +141,13 @@
 
 | 项 | 结果 | 判据 / 详情 | 证据 |
 |---|---|---|---|
-| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: D:\Projects\rea\Project work\shapez\docs\gui\logs\gui-server-7801-1792634570674.log |
+| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: docs\gui\logs\gui-server-7801-1792634570674.log |
 | S/token | **PASS** | GET / 含 <meta name=gui-token> | token len=32 |
 | S/healthz | **PASS** | GET /api/healthz 免 token（错误 token 也 200） | status=200 body={"ok":true,"gui_version":"0.1.0","uptime_s":0,"port":7801} |
-| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"D:\\Projects\\rea\\Project work\\shapez","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
+| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"<仓库根>","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
 | S/api_mcp_config | **PASS** | GET /api/mcp-config: command=node args=["<repo>/src/mcp/server.mjs"] | claude_cfg_path=%APPDATA%\AppData\Roaming\Claude\claude_desktop_config.json |
 | S/error_envelope | **PASS** | 404 错误统一体字段齐全（code/message/message_en/hint/detail/log_ref） | status=404 body={"error":{"code":"NOT_FOUND","message":"未知 API","message_en":"unknown api","hint":null,"detail":null,"log_ref":null}} |
-| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=D:\Steam\steamapps\common\shapez.io mod.match=true port.busy=false |
+| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=<游戏安装目录> mod.match=true port.busy=false |
 | B/B2 | **PASS** | 安装 exit_code=0, 文件与仓库 sha256 一致 | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} sha_match=true shaBefore=eb0fb09708f… |
 | B/B3 | **PASS** | 二次安装 exit=0；备份 5→7（新增 2） | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} file_stable=true |
 | B/B3.preexisting_bak | **PASS** | 测试前已有备份 shapez-ai-bridge.js.bak-20261020-202532 未被安装操作破坏 | sha=50626463006e73f… |
@@ -168,13 +168,13 @@
 
 | 项 | 结果 | 判据 / 详情 | 证据 |
 |---|---|---|---|
-| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: D:\Projects\rea\Project work\shapez\docs\gui\logs\gui-server-7801-1792634570674.log |
+| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: docs\gui\logs\gui-server-7801-1792634570674.log |
 | S/token | **PASS** | GET / 含 <meta name=gui-token> | token len=32 |
 | S/healthz | **PASS** | GET /api/healthz 免 token（错误 token 也 200） | status=200 body={"ok":true,"gui_version":"0.1.0","uptime_s":0,"port":7801} |
-| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"D:\\Projects\\rea\\Project work\\shapez","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
+| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"<仓库根>","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
 | S/api_mcp_config | **PASS** | GET /api/mcp-config: command=node args=["<repo>/src/mcp/server.mjs"] | claude_cfg_path=%APPDATA%\AppData\Roaming\Claude\claude_desktop_config.json |
 | S/error_envelope | **PASS** | 404 错误统一体字段齐全（code/message/message_en/hint/detail/log_ref） | status=404 body={"error":{"code":"NOT_FOUND","message":"未知 API","message_en":"unknown api","hint":null,"detail":null,"log_ref":null}} |
-| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=D:\Steam\steamapps\common\shapez.io mod.match=true port.busy=false |
+| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=<游戏安装目录> mod.match=true port.busy=false |
 | B/B2 | **PASS** | 安装 exit_code=0, 文件与仓库 sha256 一致 | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} sha_match=true shaBefore=eb0fb09708f… |
 | B/B3 | **PASS** | 二次安装 exit=0；备份 5→7（新增 2） | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} file_stable=true |
 | B/B3.preexisting_bak | **PASS** | 测试前已有备份 shapez-ai-bridge.js.bak-20261020-202532 未被安装操作破坏 | sha=50626463006e73f… |
@@ -184,12 +184,12 @@
 | B/B5 | **PASS** | 假 game_dir → HTTP 400 INVALID_PARAM（提示=选择包含 shapezio.exe 的目录） | reason=not_shapez_dir body={"error":{"code":"INVALID_PARAM","message":"该目录不是 shapez.io 安装目录","message_en":"not a shapez directory","hint":"选择包含 shapezio.exe 的目录","detail":{"reason":"not_shapez_dir","game_dir":"C:/definitely/not/a/shapez/dir-1792634583389"},"log_ref":null}} |
 | B/B5.no_persist | **PASS** | 假路径未被持久化 | override=null |
 | B/B6 | **PASS** | 安装失败可见（非静默）: 安装失败 | status=500 code=INSTALL_FAILED log_ref=103 log_has_error_line=true body={"error":{"code":"INSTALL_FAILED","message":"安装失败","message_en":"install failed","hint":"展开日志查看原始输出","detail":{"exit_code":1},"log_ref":103}} |
-| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} warnings=[] |
+| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} warnings=[] |
 | C/C2 | **PASS** | POST /api/config 写入 bridge.config.json 且回显一致（port=7862） | resp={"ok":true,"config":{"port":7862,"token":null,"read_only":false,"snapshot_dir":"./snapshots-t5","log_level":"warn","rpc_timeout_ms":30000,"long_timeout_ms":180000},"bridge_restarted":false} file.port=7862 echo.port=7862 restarted=false |
 | C/C3 | **PASS** | 非法值全部 400 且未写文件（字段级消息=有） | [{"name":"port 99999","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"port 'abc'","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"token bad chars","status":400,"code":"CONFIG_INVALID","fields":{"token":"token 只能包含可打印 ASCII 字符（不可含空格），长度 8–128"}},{"name":"log_level nope","status":400,"code":"CONFIG_INVALID","field… |
 | C/C4 | **PASS** | POST /api/config/reset 回默认值且落盘 | resp={"ok":true,"config":{"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000}} file.port=7777 |
 | C/C5 | **PASS** | 占用端口 7880 → HTTP 409 PORT_BUSY（提示=换一个端口，或结束占用进程） | pid=35160 file_unchanged=true body={"error":{"code":"PORT_BUSY","message":"端口 7880 已被占用","message_en":"port 7880 is busy","hint":"换一个端口，或结束占用进程","detail":{"port":7880,"pid":35160},"log_ref":null}} |
-| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} |
+| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} |
 
 计数: PASS=22 FAIL=0 BLOCKED=0
 <!-- END:sec-C -->
@@ -201,13 +201,13 @@
 
 | 项 | 结果 | 判据 / 详情 | 证据 |
 |---|---|---|---|
-| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: D:\Projects\rea\Project work\shapez\docs\gui\logs\gui-server-7801-1792634570674.log |
+| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: docs\gui\logs\gui-server-7801-1792634570674.log |
 | S/token | **PASS** | GET / 含 <meta name=gui-token> | token len=32 |
 | S/healthz | **PASS** | GET /api/healthz 免 token（错误 token 也 200） | status=200 body={"ok":true,"gui_version":"0.1.0","uptime_s":0,"port":7801} |
-| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"D:\\Projects\\rea\\Project work\\shapez","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
+| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"<仓库根>","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
 | S/api_mcp_config | **PASS** | GET /api/mcp-config: command=node args=["<repo>/src/mcp/server.mjs"] | claude_cfg_path=%APPDATA%\AppData\Roaming\Claude\claude_desktop_config.json |
 | S/error_envelope | **PASS** | 404 错误统一体字段齐全（code/message/message_en/hint/detail/log_ref） | status=404 body={"error":{"code":"NOT_FOUND","message":"未知 API","message_en":"unknown api","hint":null,"detail":null,"log_ref":null}} |
-| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=D:\Steam\steamapps\common\shapez.io mod.match=true port.busy=false |
+| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=<游戏安装目录> mod.match=true port.busy=false |
 | B/B2 | **PASS** | 安装 exit_code=0, 文件与仓库 sha256 一致 | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} sha_match=true shaBefore=eb0fb09708f… |
 | B/B3 | **PASS** | 二次安装 exit=0；备份 5→7（新增 2） | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} file_stable=true |
 | B/B3.preexisting_bak | **PASS** | 测试前已有备份 shapez-ai-bridge.js.bak-20261020-202532 未被安装操作破坏 | sha=50626463006e73f… |
@@ -217,12 +217,12 @@
 | B/B5 | **PASS** | 假 game_dir → HTTP 400 INVALID_PARAM（提示=选择包含 shapezio.exe 的目录） | reason=not_shapez_dir body={"error":{"code":"INVALID_PARAM","message":"该目录不是 shapez.io 安装目录","message_en":"not a shapez directory","hint":"选择包含 shapezio.exe 的目录","detail":{"reason":"not_shapez_dir","game_dir":"C:/definitely/not/a/shapez/dir-1792634583389"},"log_ref":null}} |
 | B/B5.no_persist | **PASS** | 假路径未被持久化 | override=null |
 | B/B6 | **PASS** | 安装失败可见（非静默）: 安装失败 | status=500 code=INSTALL_FAILED log_ref=103 log_has_error_line=true body={"error":{"code":"INSTALL_FAILED","message":"安装失败","message_en":"install failed","hint":"展开日志查看原始输出","detail":{"exit_code":1},"log_ref":103}} |
-| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} warnings=[] |
+| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} warnings=[] |
 | C/C2 | **PASS** | POST /api/config 写入 bridge.config.json 且回显一致（port=7862） | resp={"ok":true,"config":{"port":7862,"token":null,"read_only":false,"snapshot_dir":"./snapshots-t5","log_level":"warn","rpc_timeout_ms":30000,"long_timeout_ms":180000},"bridge_restarted":false} file.port=7862 echo.port=7862 restarted=false |
 | C/C3 | **PASS** | 非法值全部 400 且未写文件（字段级消息=有） | [{"name":"port 99999","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"port 'abc'","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"token bad chars","status":400,"code":"CONFIG_INVALID","fields":{"token":"token 只能包含可打印 ASCII 字符（不可含空格），长度 8–128"}},{"name":"log_level nope","status":400,"code":"CONFIG_INVALID","field… |
 | C/C4 | **PASS** | POST /api/config/reset 回默认值且落盘 | resp={"ok":true,"config":{"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000}} file.port=7777 |
 | C/C5 | **PASS** | 占用端口 7880 → HTTP 409 PORT_BUSY（提示=换一个端口，或结束占用进程） | pid=35160 file_unchanged=true body={"error":{"code":"PORT_BUSY","message":"端口 7880 已被占用","message_en":"port 7880 is busy","hint":"换一个端口，或结束占用进程","detail":{"port":7880,"pid":35160},"log_ref":null}} |
-| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} |
+| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} |
 | D/D1 | **PASS** | 桥接启动：ok、status.running=true、/health ok（端口 7891） | resp={"ok":true,"status":{"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"pa… status={"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"paused":n… |
 | D/D2 | **PASS** | status 与 /health 一致（running/mod_connected/uptime_s/port） | status={"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"paused":null,"allow_write":null,"last_error":null} |
 | D/D4 | **PASS** | 重复 start 幂等（already_running=true，pid 不变） | resp={"ok":true,"already_running":true,"status":{"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":1,"in_game":null,"game_version":null,"mod_version":nu… pid_before=26480 pid_after=26480 |
@@ -240,13 +240,13 @@
 
 | 项 | 结果 | 判据 / 详情 | 证据 |
 |---|---|---|---|
-| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: D:\Projects\rea\Project work\shapez\docs\gui\logs\gui-server-7801-1792634570674.log |
+| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: docs\gui\logs\gui-server-7801-1792634570674.log |
 | S/token | **PASS** | GET / 含 <meta name=gui-token> | token len=32 |
 | S/healthz | **PASS** | GET /api/healthz 免 token（错误 token 也 200） | status=200 body={"ok":true,"gui_version":"0.1.0","uptime_s":0,"port":7801} |
-| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"D:\\Projects\\rea\\Project work\\shapez","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
+| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"<仓库根>","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
 | S/api_mcp_config | **PASS** | GET /api/mcp-config: command=node args=["<repo>/src/mcp/server.mjs"] | claude_cfg_path=%APPDATA%\AppData\Roaming\Claude\claude_desktop_config.json |
 | S/error_envelope | **PASS** | 404 错误统一体字段齐全（code/message/message_en/hint/detail/log_ref） | status=404 body={"error":{"code":"NOT_FOUND","message":"未知 API","message_en":"unknown api","hint":null,"detail":null,"log_ref":null}} |
-| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=D:\Steam\steamapps\common\shapez.io mod.match=true port.busy=false |
+| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=<游戏安装目录> mod.match=true port.busy=false |
 | B/B2 | **PASS** | 安装 exit_code=0, 文件与仓库 sha256 一致 | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} sha_match=true shaBefore=eb0fb09708f… |
 | B/B3 | **PASS** | 二次安装 exit=0；备份 5→7（新增 2） | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} file_stable=true |
 | B/B3.preexisting_bak | **PASS** | 测试前已有备份 shapez-ai-bridge.js.bak-20261020-202532 未被安装操作破坏 | sha=50626463006e73f… |
@@ -256,12 +256,12 @@
 | B/B5 | **PASS** | 假 game_dir → HTTP 400 INVALID_PARAM（提示=选择包含 shapezio.exe 的目录） | reason=not_shapez_dir body={"error":{"code":"INVALID_PARAM","message":"该目录不是 shapez.io 安装目录","message_en":"not a shapez directory","hint":"选择包含 shapezio.exe 的目录","detail":{"reason":"not_shapez_dir","game_dir":"C:/definitely/not/a/shapez/dir-1792634583389"},"log_ref":null}} |
 | B/B5.no_persist | **PASS** | 假路径未被持久化 | override=null |
 | B/B6 | **PASS** | 安装失败可见（非静默）: 安装失败 | status=500 code=INSTALL_FAILED log_ref=103 log_has_error_line=true body={"error":{"code":"INSTALL_FAILED","message":"安装失败","message_en":"install failed","hint":"展开日志查看原始输出","detail":{"exit_code":1},"log_ref":103}} |
-| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} warnings=[] |
+| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} warnings=[] |
 | C/C2 | **PASS** | POST /api/config 写入 bridge.config.json 且回显一致（port=7862） | resp={"ok":true,"config":{"port":7862,"token":null,"read_only":false,"snapshot_dir":"./snapshots-t5","log_level":"warn","rpc_timeout_ms":30000,"long_timeout_ms":180000},"bridge_restarted":false} file.port=7862 echo.port=7862 restarted=false |
 | C/C3 | **PASS** | 非法值全部 400 且未写文件（字段级消息=有） | [{"name":"port 99999","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"port 'abc'","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"token bad chars","status":400,"code":"CONFIG_INVALID","fields":{"token":"token 只能包含可打印 ASCII 字符（不可含空格），长度 8–128"}},{"name":"log_level nope","status":400,"code":"CONFIG_INVALID","field… |
 | C/C4 | **PASS** | POST /api/config/reset 回默认值且落盘 | resp={"ok":true,"config":{"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000}} file.port=7777 |
 | C/C5 | **PASS** | 占用端口 7880 → HTTP 409 PORT_BUSY（提示=换一个端口，或结束占用进程） | pid=35160 file_unchanged=true body={"error":{"code":"PORT_BUSY","message":"端口 7880 已被占用","message_en":"port 7880 is busy","hint":"换一个端口，或结束占用进程","detail":{"port":7880,"pid":35160},"log_ref":null}} |
-| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} |
+| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} |
 | D/D1 | **PASS** | 桥接启动：ok、status.running=true、/health ok（端口 7891） | resp={"ok":true,"status":{"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"pa… status={"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"paused":n… |
 | D/D2 | **PASS** | status 与 /health 一致（running/mod_connected/uptime_s/port） | status={"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"paused":null,"allow_write":null,"last_error":null} |
 | D/D4 | **PASS** | 重复 start 幂等（already_running=true，pid 不变） | resp={"ok":true,"already_running":true,"status":{"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":1,"in_game":null,"game_version":null,"mod_version":nu… pid_before=26480 pid_after=26480 |
@@ -286,13 +286,13 @@
 
 | 项 | 结果 | 判据 / 详情 | 证据 |
 |---|---|---|---|
-| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: D:\Projects\rea\Project work\shapez\docs\gui\logs\gui-server-7801-1792634570674.log |
+| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: docs\gui\logs\gui-server-7801-1792634570674.log |
 | S/token | **PASS** | GET / 含 <meta name=gui-token> | token len=32 |
 | S/healthz | **PASS** | GET /api/healthz 免 token（错误 token 也 200） | status=200 body={"ok":true,"gui_version":"0.1.0","uptime_s":0,"port":7801} |
-| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"D:\\Projects\\rea\\Project work\\shapez","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
+| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"<仓库根>","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
 | S/api_mcp_config | **PASS** | GET /api/mcp-config: command=node args=["<repo>/src/mcp/server.mjs"] | claude_cfg_path=%APPDATA%\AppData\Roaming\Claude\claude_desktop_config.json |
 | S/error_envelope | **PASS** | 404 错误统一体字段齐全（code/message/message_en/hint/detail/log_ref） | status=404 body={"error":{"code":"NOT_FOUND","message":"未知 API","message_en":"unknown api","hint":null,"detail":null,"log_ref":null}} |
-| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=D:\Steam\steamapps\common\shapez.io mod.match=true port.busy=false |
+| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=<游戏安装目录> mod.match=true port.busy=false |
 | B/B2 | **PASS** | 安装 exit_code=0, 文件与仓库 sha256 一致 | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} sha_match=true shaBefore=eb0fb09708f… |
 | B/B3 | **PASS** | 二次安装 exit=0；备份 5→7（新增 2） | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} file_stable=true |
 | B/B3.preexisting_bak | **PASS** | 测试前已有备份 shapez-ai-bridge.js.bak-20261020-202532 未被安装操作破坏 | sha=50626463006e73f… |
@@ -302,12 +302,12 @@
 | B/B5 | **PASS** | 假 game_dir → HTTP 400 INVALID_PARAM（提示=选择包含 shapezio.exe 的目录） | reason=not_shapez_dir body={"error":{"code":"INVALID_PARAM","message":"该目录不是 shapez.io 安装目录","message_en":"not a shapez directory","hint":"选择包含 shapezio.exe 的目录","detail":{"reason":"not_shapez_dir","game_dir":"C:/definitely/not/a/shapez/dir-1792634583389"},"log_ref":null}} |
 | B/B5.no_persist | **PASS** | 假路径未被持久化 | override=null |
 | B/B6 | **PASS** | 安装失败可见（非静默）: 安装失败 | status=500 code=INSTALL_FAILED log_ref=103 log_has_error_line=true body={"error":{"code":"INSTALL_FAILED","message":"安装失败","message_en":"install failed","hint":"展开日志查看原始输出","detail":{"exit_code":1},"log_ref":103}} |
-| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} warnings=[] |
+| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} warnings=[] |
 | C/C2 | **PASS** | POST /api/config 写入 bridge.config.json 且回显一致（port=7862） | resp={"ok":true,"config":{"port":7862,"token":null,"read_only":false,"snapshot_dir":"./snapshots-t5","log_level":"warn","rpc_timeout_ms":30000,"long_timeout_ms":180000},"bridge_restarted":false} file.port=7862 echo.port=7862 restarted=false |
 | C/C3 | **PASS** | 非法值全部 400 且未写文件（字段级消息=有） | [{"name":"port 99999","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"port 'abc'","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"token bad chars","status":400,"code":"CONFIG_INVALID","fields":{"token":"token 只能包含可打印 ASCII 字符（不可含空格），长度 8–128"}},{"name":"log_level nope","status":400,"code":"CONFIG_INVALID","field… |
 | C/C4 | **PASS** | POST /api/config/reset 回默认值且落盘 | resp={"ok":true,"config":{"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000}} file.port=7777 |
 | C/C5 | **PASS** | 占用端口 7880 → HTTP 409 PORT_BUSY（提示=换一个端口，或结束占用进程） | pid=35160 file_unchanged=true body={"error":{"code":"PORT_BUSY","message":"端口 7880 已被占用","message_en":"port 7880 is busy","hint":"换一个端口，或结束占用进程","detail":{"port":7880,"pid":35160},"log_ref":null}} |
-| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} |
+| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} |
 | D/D1 | **PASS** | 桥接启动：ok、status.running=true、/health ok（端口 7891） | resp={"ok":true,"status":{"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"pa… status={"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"paused":n… |
 | D/D2 | **PASS** | status 与 /health 一致（running/mod_connected/uptime_s/port） | status={"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"paused":null,"allow_write":null,"last_error":null} |
 | D/D4 | **PASS** | 重复 start 幂等（already_running=true，pid 不变） | resp={"ok":true,"already_running":true,"status":{"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":1,"in_game":null,"game_version":null,"mod_version":nu… pid_before=26480 pid_after=26480 |
@@ -368,7 +368,7 @@
 |---|---|---|---|
 | SHOT/hook | **PASS** | window.GUI 钩子存在（T3 §3.7 契约） |  |
 | SHOT/01-first-run | **PASS** | 首启向导静帧 | 欢迎 / 环境检查 / 安装 / 配置 / 启动 / 验证 / 三步接管你的工厂 / 安装 Mod → 启动桥接 → 用 AI 指挥生产线。全程图形界面，无需手改文件。 / 安装 Mod 会禁用 Steam 成就与拼图 DLC / 这是 shapez.io 官方对「已装 Mod 存档」的行为，与本项目无关。装卸 Mod 可随时切换；成就判定以存档是否被 Mod 触碰为准。 / 将写入的文件 / 开始 / 查看详情 / 1 / 安装 Mod / 一个文件进 mods 目录 /… |
-| SHOT/02-env-check | **PASS** | 环境检查步（clicked=true） | shapez · AI / 欢迎 / 控制台 / 设置 / v0.1.0 · mod 0.1.0 / EN / 欢迎 / 环境检查 / 安装 / 配置 / 启动 / 验证 / 环境检查 / 自动检测本机 Node、游戏目录、Mods 目录等。缺什么补什么。 / Node.js 运行时 / v26.12.1 / shapez.io 游戏目录 / D:\Steam\steamapps\common\shapez.io / Mods 目录可写 / %APPDATA%\AppData\Roami… |
+| SHOT/02-env-check | **PASS** | 环境检查步（clicked=true） | shapez · AI / 欢迎 / 控制台 / 设置 / v0.1.0 · mod 0.1.0 / EN / 欢迎 / 环境检查 / 安装 / 配置 / 启动 / 验证 / 环境检查 / 自动检测本机 Node、游戏目录、Mods 目录等。缺什么补什么。 / Node.js 运行时 / v26.12.1 / shapez.io 游戏目录 / <游戏安装目录> / Mods 目录可写 / %APPDATA%\AppData\Roami… |
 | SHOT/03-install-done | **PASS** | 安装完成态（api install ok=true） | exit_code=0 |
 | SHOT/04-config | **PASS** | 配置页静帧 | shapez · AI / 欢迎 / 控制台 / 设置 / v0.1.0 · mod 0.1.0 / EN / 设置 / 桥接配置写在仓库根 bridge.config.json；保存后桥接在跑且端口/令牌变化时会自动重启。 / 桥接配置 / 桥接端口 / 默认 7777 / AI 与游戏通信的本地端口，仅监听 127.0.0.1 / 访问令牌（高级） / 留空 = 不启用鉴权；≥16 位更安全 / 快照目录 / 默认 ./snaps… |
 | SHOT/05-console-logs | **PASS** | console+日志（bridge start ok=true） | shapez · AI / 欢迎 / 控制台 / 设置 / v0.1.0 · mod 0.1.0 / EN / SHAPEZ.IO · AI BRIDGE / 已启动 / 等待游戏连接… 端口 7896 / 启动游戏 / 停止桥接 / 游戏 / 未运行 / 未连接 / MOD / 等待连接 / 桥接 / healthy :7896 / AI / 可接入 / 桥接服务 / 运行中 / 0:04uptime / 端口 / 7896 / PID / 9116 / 管理模式 / G… |
@@ -426,7 +426,7 @@ mod sha=eb0fb097… 与仓库一致、用户备份 bak-20261020-202532 原样保
 
 | 项 | 结果 | 证据 |
 |---|---|---|
-| **B1（probeEnv 直调）** | **PASS** — EnvReport 全字段与真实机器一致：node v24.14.0/ok、game.found=true dir=D:\Steam\…\shapez.io source=vdf exe/asar ok running=true、mods_dir exists+writable、**mod sha256_repo==sha256_installed==eb0fb097… match=true backup_count=1**、port 7777 busy owner_pid=53992、browser=chrome、saves modsettings_found=true、gui_state 全 false/null | `docs/gui/logs/t1-env-probe-direct.json` |
+| **B1（probeEnv 直调）** | **PASS** — EnvReport 全字段与真实机器一致：node v24.14.0/ok、game.found=true dir=<Steam 目录>\…\shapez.io source=vdf exe/asar ok running=true、mods_dir exists+writable、**mod sha256_repo==sha256_installed==eb0fb097… match=true backup_count=1**、port 7777 busy owner_pid=53992、browser=chrome、saves modsettings_found=true、gui_state 全 false/null | `docs/gui/logs/t1-env-probe-direct.json` |
 | **C1/C3/C4（validateConfig 直调）** | **PASS** — port 99999/"abc"→errors.port；token 含空格→errors.token；**token 10 位→ok+warnings（弱 token 仅警告，符合 §2.3）**；token 16 位→无警告；snapshot_dir 空→errors；rpc_timeout 500→errors；read_only 非布尔→errors；readConfig 无文件→默认值不报错（C6 语义） | `docs/gui/logs/t1-config-direct.txt` |
 | **T1 冻结导出签名核验** | **PASS** — paths.mjs 10 个导出全齐；env-probe 6 函数全齐（probePort→{busy,pid} 实测 7777→{busy:true,pid:53992}；findBrowser→chrome；isGameRunning→true；findFreePort(7953,7960)→7953）；config-io 6 函数全齐 | 本会话直调输出 |
 
@@ -548,7 +548,7 @@ source 报 `"vdf"` —— 与 DESIGN-PLAN §2.1 枚举（registry|vdf|fallback|m
 |---|---|---|
 | G4 回归（100 断言 + lzstring parity） | **6/6 全绿（exit 0）** | `docs/gui/gui-g4-*.log`，见 G4 节 |
 | E 组工具层语义（smoke_test.mjs 直连） | **退出码 1/2 语义实测一致** | `docs/gui/logs/smoke-direct-{deadport,7777}.log`；exit 1=桥接不可达(hint 齐)、exit 2=不在世界(hint 齐)；对现场 7777 运行安全（测试在 2/5 终止，未触世界） |
-| 环境事实核验（B1 对照基准） | 完成 | node v24.14.0 / game_dir=d:/steam/…/shapez.io（注册表链）/ mods 目录+已装 mod sha=eb0fb097… 与仓库一致 / 7777 被外部桥接+游戏占用 / Chrome 存在 / saves 有 modsettings / 既有 .bak-20261020-202532 |
+| 环境事实核验（B1 对照基准） | 完成 | node v24.14.0 / game_dir=<steam 目录>/…/shapez.io（注册表链）/ mods 目录+已装 mod sha=eb0fb097… 与仓库一致 / 7777 被外部桥接+游戏占用 / Chrome 存在 / saves 有 modsettings / 既有 .bak-20261020-202532 |
 | T5 验证脚本自身（语法 + 实测） | 就绪 | `gui/verify/{lib,cdp,api_acceptance,red_team,dom_gate,wizard_shots}.mjs` 均 `node --check` 通过；CDP 驱动已用真实 Chrome 截图验证（`docs/gui/logs/cdp-test.png`）；raw-socket 穿越探测已用 dummy server 验证路径不归一化；api_acceptance 的失败路径（无 server.mjs）正确输出 FAIL 而非崩溃 |
 
 ### 被阻塞项（阻塞原因：被测对象不存在）
@@ -598,10 +598,10 @@ red_team 的 .bak-* 安全测试会在显式 `clean_backups:true` 用例前先�
 
 | 项 | 结果 | 判据 / 详情 | 证据 |
 |---|---|---|---|
-| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: D:\Projects\rea\Project work\shapez\docs\gui\logs\gui-server-7801-1792634570674.log |
+| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: docs\gui\logs\gui-server-7801-1792634570674.log |
 | S/token | **PASS** | GET / 含 <meta name=gui-token> | token len=32 |
 | S/healthz | **PASS** | GET /api/healthz 免 token（错误 token 也 200） | status=200 body={"ok":true,"gui_version":"0.1.0","uptime_s":0,"port":7801} |
-| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"D:\\Projects\\rea\\Project work\\shapez","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
+| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"<仓库根>","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
 | S/api_mcp_config | **PASS** | GET /api/mcp-config: command=node args=["<repo>/src/mcp/server.mjs"] | claude_cfg_path=%APPDATA%\AppData\Roaming\Claude\claude_desktop_config.json |
 | S/error_envelope | **PASS** | 404 错误统一体字段齐全（code/message/message_en/hint/detail/log_ref） | status=404 body={"error":{"code":"NOT_FOUND","message":"未知 API","message_en":"unknown api","hint":null,"detail":null,"log_ref":null}} |
 
@@ -615,13 +615,13 @@ red_team 的 .bak-* 安全测试会在显式 `clean_backups:true` 用例前先�
 
 | 项 | 结果 | 判据 / 详情 | 证据 |
 |---|---|---|---|
-| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: D:\Projects\rea\Project work\shapez\docs\gui\logs\gui-server-7801-1792634570674.log |
+| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: docs\gui\logs\gui-server-7801-1792634570674.log |
 | S/token | **PASS** | GET / 含 <meta name=gui-token> | token len=32 |
 | S/healthz | **PASS** | GET /api/healthz 免 token（错误 token 也 200） | status=200 body={"ok":true,"gui_version":"0.1.0","uptime_s":0,"port":7801} |
-| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"D:\\Projects\\rea\\Project work\\shapez","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
+| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"<仓库根>","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
 | S/api_mcp_config | **PASS** | GET /api/mcp-config: command=node args=["<repo>/src/mcp/server.mjs"] | claude_cfg_path=%APPDATA%\AppData\Roaming\Claude\claude_desktop_config.json |
 | S/error_envelope | **PASS** | 404 错误统一体字段齐全（code/message/message_en/hint/detail/log_ref） | status=404 body={"error":{"code":"NOT_FOUND","message":"未知 API","message_en":"unknown api","hint":null,"detail":null,"log_ref":null}} |
-| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=D:\Steam\steamapps\common\shapez.io mod.match=true port.busy=false |
+| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=<游戏安装目录> mod.match=true port.busy=false |
 | B/B2 | **PASS** | 安装 exit_code=0, 文件与仓库 sha256 一致 | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} sha_match=true shaBefore=eb0fb09708f… |
 | B/B3 | **PASS** | 二次安装 exit=0；备份 5→7（新增 2） | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} file_stable=true |
 | B/B3.preexisting_bak | **PASS** | 测试前已有备份 shapez-ai-bridge.js.bak-20261020-202532 未被安装操作破坏 | sha=50626463006e73f… |
@@ -631,12 +631,12 @@ red_team 的 .bak-* 安全测试会在显式 `clean_backups:true` 用例前先�
 | B/B5 | **PASS** | 假 game_dir → HTTP 400 INVALID_PARAM（提示=选择包含 shapezio.exe 的目录） | reason=not_shapez_dir body={"error":{"code":"INVALID_PARAM","message":"该目录不是 shapez.io 安装目录","message_en":"not a shapez directory","hint":"选择包含 shapezio.exe 的目录","detail":{"reason":"not_shapez_dir","game_dir":"C:/definitely/not/a/shapez/dir-1792634583389"},"log_ref":null}} |
 | B/B5.no_persist | **PASS** | 假路径未被持久化 | override=null |
 | B/B6 | **PASS** | 安装失败可见（非静默）: 安装失败 | status=500 code=INSTALL_FAILED log_ref=103 log_has_error_line=true body={"error":{"code":"INSTALL_FAILED","message":"安装失败","message_en":"install failed","hint":"展开日志查看原始输出","detail":{"exit_code":1},"log_ref":103}} |
-| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} warnings=[] |
+| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} warnings=[] |
 | C/C2 | **PASS** | POST /api/config 写入 bridge.config.json 且回显一致（port=7862） | resp={"ok":true,"config":{"port":7862,"token":null,"read_only":false,"snapshot_dir":"./snapshots-t5","log_level":"warn","rpc_timeout_ms":30000,"long_timeout_ms":180000},"bridge_restarted":false} file.port=7862 echo.port=7862 restarted=false |
 | C/C3 | **PASS** | 非法值全部 400 且未写文件（字段级消息=有） | [{"name":"port 99999","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"port 'abc'","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"token bad chars","status":400,"code":"CONFIG_INVALID","fields":{"token":"token 只能包含可打印 ASCII 字符（不可含空格），长度 8–128"}},{"name":"log_level nope","status":400,"code":"CONFIG_INVALID","field… |
 | C/C4 | **PASS** | POST /api/config/reset 回默认值且落盘 | resp={"ok":true,"config":{"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000}} file.port=7777 |
 | C/C5 | **PASS** | 占用端口 7880 → HTTP 409 PORT_BUSY（提示=换一个端口，或结束占用进程） | pid=35160 file_unchanged=true body={"error":{"code":"PORT_BUSY","message":"端口 7880 已被占用","message_en":"port 7880 is busy","hint":"换一个端口，或结束占用进程","detail":{"port":7880,"pid":35160},"log_ref":null}} |
-| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} |
+| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} |
 | D/D1 | **PASS** | 桥接启动：ok、status.running=true、/health ok（端口 7891） | resp={"ok":true,"status":{"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"pa… status={"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"paused":n… |
 | D/D2 | **PASS** | status 与 /health 一致（running/mod_connected/uptime_s/port） | status={"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"paused":null,"allow_write":null,"last_error":null} |
 | D/D4 | **PASS** | 重复 start 幂等（already_running=true，pid 不变） | resp={"ok":true,"already_running":true,"status":{"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":1,"in_game":null,"game_version":null,"mod_version":nu… pid_before=26480 pid_after=26480 |
@@ -684,13 +684,13 @@ red_team 的 .bak-* 安全测试会在显式 `clean_backups:true` 用例前先�
 
 | 项 | 结果 | 判据 / 详情 | 证据 |
 |---|---|---|---|
-| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: D:\Projects\rea\Project work\shapez\docs\gui\logs\gui-server-7801-1792634570674.log |
+| S/boot | **PASS** | GUI server ready on http://127.0.0.1:7801 | log: docs\gui\logs\gui-server-7801-1792634570674.log |
 | S/token | **PASS** | GET / 含 <meta name=gui-token> | token len=32 |
 | S/healthz | **PASS** | GET /api/healthz 免 token（错误 token 也 200） | status=200 body={"ok":true,"gui_version":"0.1.0","uptime_s":0,"port":7801} |
-| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"D:\\Projects\\rea\\Project work\\shapez","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
+| S/api_version | **PASS** | GET /api/version: mod=0.1.0 protocol=1 compat=["1.5.6"] node=20/v26.12.1 | {"gui":"0.1.0","repo":"<仓库根>","mod":"0.1.0","protocol":1,"compat_games":["1.5.6"],"node":{"min":20,"cur":"v26.12.1"}} |
 | S/api_mcp_config | **PASS** | GET /api/mcp-config: command=node args=["<repo>/src/mcp/server.mjs"] | claude_cfg_path=%APPDATA%\AppData\Roaming\Claude\claude_desktop_config.json |
 | S/error_envelope | **PASS** | 404 错误统一体字段齐全（code/message/message_en/hint/detail/log_ref） | status=404 body={"error":{"code":"NOT_FOUND","message":"未知 API","message_en":"unknown api","hint":null,"detail":null,"log_ref":null}} |
-| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=D:\Steam\steamapps\common\shapez.io mod.match=true port.busy=false |
+| B/B1 | **PASS** | EnvReport 26 项全部与真实机器一致 | 样例: node=v26.12.1 game=<游戏安装目录> mod.match=true port.busy=false |
 | B/B2 | **PASS** | 安装 exit_code=0, 文件与仓库 sha256 一致 | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} sha_match=true shaBefore=eb0fb09708f… |
 | B/B3 | **PASS** | 二次安装 exit=0；备份 5→7（新增 2） | resp={"ok":true,"exit_code":0,"target":"%APPDATA%\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js","sha256":"eb0fb09708fa1c7d6116de7ad9ade3a495e859d09a99ce92c6bd297b538880e5","backup":null,"lines_n":27} file_stable=true |
 | B/B3.preexisting_bak | **PASS** | 测试前已有备份 shapez-ai-bridge.js.bak-20261020-202532 未被安装操作破坏 | sha=50626463006e73f… |
@@ -700,12 +700,12 @@ red_team 的 .bak-* 安全测试会在显式 `clean_backups:true` 用例前先�
 | B/B5 | **PASS** | 假 game_dir → HTTP 400 INVALID_PARAM（提示=选择包含 shapezio.exe 的目录） | reason=not_shapez_dir body={"error":{"code":"INVALID_PARAM","message":"该目录不是 shapez.io 安装目录","message_en":"not a shapez directory","hint":"选择包含 shapezio.exe 的目录","detail":{"reason":"not_shapez_dir","game_dir":"C:/definitely/not/a/shapez/dir-1792634583389"},"log_ref":null}} |
 | B/B5.no_persist | **PASS** | 假路径未被持久化 | override=null |
 | B/B6 | **PASS** | 安装失败可见（非静默）: 安装失败 | status=500 code=INSTALL_FAILED log_ref=103 log_has_error_line=true body={"error":{"code":"INSTALL_FAILED","message":"安装失败","message_en":"install failed","hint":"展开日志查看原始输出","detail":{"exit_code":1},"log_ref":103}} |
-| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} warnings=[] |
+| C/C1 | **PASS** | GET /api/config 返回默认值 {port:7777, token:null, read_only:false, …} | config={"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000} file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} warnings=[] |
 | C/C2 | **PASS** | POST /api/config 写入 bridge.config.json 且回显一致（port=7862） | resp={"ok":true,"config":{"port":7862,"token":null,"read_only":false,"snapshot_dir":"./snapshots-t5","log_level":"warn","rpc_timeout_ms":30000,"long_timeout_ms":180000},"bridge_restarted":false} file.port=7862 echo.port=7862 restarted=false |
 | C/C3 | **PASS** | 非法值全部 400 且未写文件（字段级消息=有） | [{"name":"port 99999","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"port 'abc'","status":400,"code":"CONFIG_INVALID","fields":{"port":"port 必须为 1024–65535 的整数"}},{"name":"token bad chars","status":400,"code":"CONFIG_INVALID","fields":{"token":"token 只能包含可打印 ASCII 字符（不可含空格），长度 8–128"}},{"name":"log_level nope","status":400,"code":"CONFIG_INVALID","field… |
 | C/C4 | **PASS** | POST /api/config/reset 回默认值且落盘 | resp={"ok":true,"config":{"port":7777,"token":null,"read_only":false,"snapshot_dir":"./snapshots","log_level":"info","rpc_timeout_ms":30000,"long_timeout_ms":180000}} file.port=7777 |
 | C/C5 | **PASS** | 占用端口 7880 → HTTP 409 PORT_BUSY（提示=换一个端口，或结束占用进程） | pid=35160 file_unchanged=true body={"error":{"code":"PORT_BUSY","message":"端口 7880 已被占用","message_en":"port 7880 is busy","hint":"换一个端口，或结束占用进程","detail":{"port":7880,"pid":35160},"log_ref":null}} |
-| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"D:\\Projects\\rea\\Project work\\shapez\\bridge.config.json","exists":false,"valid":true} |
+| C/C6 | **PASS** | 无 bridge.config.json 时 GET 返回默认值不报错（file.exists=false） | status=200 file={"path":"<仓库根>\\bridge.config.json","exists":false,"valid":true} |
 | D/D1 | **PASS** | 桥接启动：ok、status.running=true、/health ok（端口 7891） | resp={"ok":true,"status":{"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"pa… status={"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"paused":n… |
 | D/D2 | **PASS** | status 与 /health 一致（running/mod_connected/uptime_s/port） | status={"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":0,"in_game":null,"game_version":null,"mod_version":null,"hub_level":null,"paused":null,"allow_write":null,"last_error":null} |
 | D/D4 | **PASS** | 重复 start 幂等（already_running=true，pid 不变） | resp={"ok":true,"already_running":true,"status":{"running":true,"managed":true,"pid":26480,"port":7891,"healthy":true,"mod_connected":false,"uptime_s":1,"in_game":null,"game_version":null,"mod_version":nu… pid_before=26480 pid_after=26480 |

@@ -334,15 +334,15 @@ node research/ai-player/proto/solver.mjs "CgScScCg" --no-cutquad --colors red,gr
 **证据文件（绝对路径）**
 
 ```
-D:\Projects\rea\Project work\shapez\recon\upstream-full\src\js\core\config.js:81,101-111
-D:\Projects\rea\Project work\shapez\recon\upstream-full\src\js\game\modes\regular.js:80
-D:\Projects\rea\Project work\shapez\recon\upstream-full\src\js\game\hub_goals.js:49-63,169-182,489-575
-D:\Projects\rea\Project work\shapez\recon\upstream-full\src\js\game\systems\item_processor.js:318
-D:\Projects\rea\Project work\shapez\recon\upstream-full\src\js\game\game_time.js:152
-D:\Projects\rea\Project work\shapez\src\agent\loop\constants.mjs:290
-D:\Projects\rea\Project work\shapez\src\agent\loop\health.mjs:409
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261115111349-0095\   (最接近的 run：L11 在交货)
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261123135733-fe21\   (当前 749 实体世界，Ru 矿机 #16597 输出空)
-D:\Projects\rea\Project work\shapez\research\ai-plan\runs\r-20261116134236-36b2\   (拆掉 cyan 线的那一轮)
-D:\Projects\rea\Project work\shapez\.findings\WHY-NO-PRODUCTION-2026-11-25.md       （被复核的报告）
+recon\upstream-full\src\js\core\config.js:81,101-111
+recon\upstream-full\src\js\game\modes\regular.js:80
+recon\upstream-full\src\js\game\hub_goals.js:49-63,169-182,489-575
+recon\upstream-full\src\js\game\systems\item_processor.js:318
+recon\upstream-full\src\js\game\game_time.js:152
+src\agent\loop\constants.mjs:290
+src\agent\loop\health.mjs:409
+research\ai-plan\runs\r-20261115111349-0095\   (最接近的 run：L11 在交货)
+research\ai-plan\runs\r-20261123135733-fe21\   (当前 749 实体世界，Ru 矿机 #16597 输出空)
+research\ai-plan\runs\r-20261116134236-36b2\   (拆掉 cyan 线的那一轮)
+.findings\WHY-NO-PRODUCTION-2026-11-25.md       （被复核的报告）
 ```

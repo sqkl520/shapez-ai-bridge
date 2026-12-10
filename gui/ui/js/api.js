@@ -98,7 +98,7 @@ const MOCK_ENV = () => {
         node: { version: "v24.14.0", ok: true, path: "C:\\Program Files\\nodejs\\node.exe" },
         os: { platform: "win32", release: "10.0.19045" },
         repo: { root: "D:\\shapez-ai-bridge", mod_source_exists: true, mod_version: "0.1.0" },
-        game: { found: true, dir: "D:\\Steam\\steamapps\\common\\shapez.io", source: "vdf", running: false, exe_ok: true, asar_ok: true, steam_installed: true },
+        game: { found: true, dir: "<Steam 目录>\\steamapps\\common\\shapez.io", source: "vdf", running: false, exe_ok: true, asar_ok: true, steam_installed: true },
         mods_dir: { path: "C:\\Users\\you\\AppData\\Roaming\\shapez.io\\mods", exists: true, writable: true },
         mod: { installed: true, path: "C:\\Users\\you\\AppData\\Roaming\\shapez.io\\mods\\shapez-ai-bridge.js", sha256_repo: "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90", sha256_installed: "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90", match: true, backup_count: 1 },
         port: { configured: MOCK_STATE.config.port, busy: false, owner_pid: null },

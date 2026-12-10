@@ -3,7 +3,7 @@
 > **受众**：我们的 AI agent / 布局编译器 / 校验器。目标不是「教人玩 shapez」，而是回答：**一个真正懂 shapez 的玩家，在地图上会怎么规划。**
 >
 > **调研日期**：2026-10-26
-> **目标版本**：shapez.io **1.5.6**（本机 Steam 安装 `D:\Steam\steamapps\common\shapez.io`，`version` 文件 = `16.2.8`，游戏内 `CHANGELOG` 最新条目 = `1.5.6 / 09.12.2022`）
+> **目标版本**：shapez.io **1.5.6**（本机 Steam 安装 `<游戏安装目录>`，`version` 文件 = `16.2.8`，游戏内 `CHANGELOG` 最新条目 = `1.5.6 / 09.12.2022`）
 > **次要版本**：shapez 2（1.0 于 **2026-04-23** 发售，Steam AppID 2162800），单独标注，不混用数字。
 
 ---
@@ -622,7 +622,7 @@ assert measuredDelivered / B >= 0.8           # R8（实测 ≥ 80%）
 | 56 条官方 tip（含「5 extractors fill a belt」「ratios stay the same」「don't build too close」「colour before cutting」「storage prioritises left」） | `https://github.com/tobspr-games/shapez.io/blob/master/translations/base-en.yaml`（`tips:` 段 1543–1599 行） |
 | 矿点生成、开局固定矿、风车/星的距离门槛 | 本机 `bundle.js` 中 `_generatePatches` / `_generatePredefined` / `_internalGeneratePatc`（对应仓库 `src/js/game/map_chunk.js`） |
 | hub 16 槽、仓库 5000、机器队列 2、ejector 超速率 | 本机 `bundle.js`：`MetaHubBuilding` / `MetaStorageBuilding` / `item_processor.js` / `ItemEjectorSystem` |
-| 游戏版本 1.5.6 | 本机 `bundle.js` 内 `CHANGELOG`；`D:\Steam\steamapps\common\shapez.io\version` |
+| 游戏版本 1.5.6 | 本机 `bundle.js` 内 `CHANGELOG`；`<游戏安装目录>\version` |
 
 ### 9.2 Steam 社区指南（shapez 1，已抓取正文）
 

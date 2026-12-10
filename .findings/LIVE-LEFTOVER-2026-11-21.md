@@ -276,7 +276,7 @@ R2 say: "Reconnect the missing stacker input from the cutter output."
 
 - 无。桥、存档、网关、checkpoint、45 秒淌货全部正常。
 - 过程记录：跑分析脚本时 C: 盘写满（`No space left on device`，剩余 413MB → 659MB 摆动），
-  我把临时脚本从 `%TEMP%` 移到 `D:/tmp-leftover-probe` 才继续。**这只影响我的分析脚本位置**，
+  我把临时脚本从 `%TEMP%` 移到 `<临时目录>` 才继续。**这只影响我的分析脚本位置**，
   与 run 本身无关；脚本已全部删除。
 - 唯一的「失败」是实验本身的两次 plan 拒绝，原始报错：
 

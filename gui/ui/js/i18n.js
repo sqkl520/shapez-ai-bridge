@@ -85,7 +85,7 @@ const DICT = {
     "w2.action.manual": { zh: "手动指定路径", en: "Set folder manually" },
     "w2.action.recheck": { zh: "重新检测", en: "Re-check" },
     "w2.action.details": { zh: "为什么？", en: "Why?" },
-    "w2.game_dir.placeholder": { zh: "例如 D:\\Steam\\steamapps\\common\\shapez.io", en: "e.g. D:\\Steam\\steamapps\\common\\shapez.io" },
+    "w2.game_dir.placeholder": { zh: "例如 <Steam 目录>\\steamapps\\common\\shapez.io", en: "e.g. <Steam 目录>\\steamapps\\common\\shapez.io" },
     "w2.game_dir.apply": { zh: "使用此目录", en: "Use this folder" },
     "w2.game_missing_banner": { zh: "未找到游戏目录 — 可以继续装 Mod，但启动与验证步骤稍后需要它。", en: "Game folder not found — you can still install the mod; launch & verify steps need it later." },
 

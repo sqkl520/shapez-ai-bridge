@@ -447,7 +447,7 @@ level 12  508 个快照，500 个空（98%） ← 异常
   （`/v1/messages` 503、`/responses` 200）。
 - 修 URL 拼接：`…/responses` 曾被拼成 `…/responses/v1/messages` → 404。
 
-### Changed — 按 D:\Projects\docs\PROJECT-RULES.md 整改；Release 说明按实测格式重写
+### Changed — 按 <规范库>PROJECT-RULES.md 整改；Release 说明按实测格式重写
 
 两件事，起因不同。
 
@@ -467,7 +467,7 @@ level 12  508 个快照，500 个空（98%） ← 异常
 - 顺带修了一条**本来就断的链接**：`.github/ISSUE_TEMPLATE/config.yml` 指向
   `README.md#troubleshooting`，而两个 README 里都没有这个锚点（实际是 `## ❓ FAQ`）。
 
-**② Release 说明重写**（依据 `D:\Projects\Release说明写作规则.md`）
+**② Release 说明重写**（依据 `<规范库>\Release说明写作规则.md`）
 
 原 Release 正文是英文自创结构（`What this is` / `What works today` / …），
 首行不是版本号，也没有 `Upgrade notes` / `Known limitations`。重写为：

@@ -104,7 +104,7 @@
         "B69"
       ],
       "truth_visible_count": 3,
-      "llm_error": "MockLLMClient: no fixture for call #2 (expected D:\\Projects\\rea\\Project work\\shapez\\test\\fixtures\\llm\\l4-coldstart\\round-02.json) — the scenario has no more rounds; the loop must HALT with MOCK_EXHAUSTED, not succeed",
+      "llm_error": "MockLLMClient: no fixture for call #2 (expected test\\fixtures\\llm\\l4-coldstart\\round-02.json) — the scenario has no more rounds; the loop must HALT with MOCK_EXHAUSTED, not succeed",
       "llm_raw": null,
       "parsed": null,
       "selected_uids": [],

@@ -1,0 +1,17 @@
+# 文本文件自动识别，入库与检出统一 LF
+* text=auto
+
+# shell 脚本必须 LF（shebang 依赖）
+*.sh    text eol=lf
+
+# Windows 脚本 CRLF（PowerShell 5.1 惯例）
+*.ps1   text eol=crlf
+
+# 常见二进制
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.zip   binary
+*.jar   binary
+*.asar  binary
+*.bin   binary

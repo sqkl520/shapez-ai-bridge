@@ -7,7 +7,7 @@
 普通用户不知道游戏装在哪 —— GUI 必须自动找到它。实测有效的探测顺序：
 
 ```
-1. 读注册表: HKCU\Software\Valve\Steam → SteamPath   (实测: "d:/steam")
+1. 读注册表: HKCU\Software\Valve\Steam → SteamPath   (实测: "<steam 目录>")
 2. 读 <SteamPath>/steamapps/libraryfolders.vdf         (实测存在，含全部库路径)
 3. 对每个库: 查 <lib>/steamapps/appmanifest_1318690.acf  (实测存在 = shapez 已安装)
 4. 游戏目录 = <lib>/steamapps/common/shapez.io          (实测存在)
@@ -15,7 +15,7 @@
 
 备用路径（任一失败时）：
 - `C:\Program Files (x86)\Steam\steamapps\common\shapez.io`
-- `D:\Steam\steamapps\common\shapez.io`（本机实测命中）
+- `<游戏安装目录>`（本机实测命中）
 - 用户在配置里手动指定的 `game_dir`
 
 验证标志（用于确认目录真的是 shapez）：目录内存在 `shapezio.exe` 与 `resources\app.asar`。
