@@ -376,8 +376,13 @@ function rebuildPrompt(roundNo) {
  *
  * 探测用「子串」而不是「字段名」：模型看到的是渲染文本，字段名 `chain_belt_uids`
  * 永远不会出现。所以每项给 **probes**（渲染后可能出现的几种写法），命中任一即算送达。
+ *
+ * `builtDiagnoses` 是本轮**实际用于渲染**的诊断数组（rebuildPrompt 的 meta.diagnoses：
+ * --rediagnose 时是当前代码现算的，否则是 transcript 里的旧值）。2b 行的 extra()
+ * 用它数「带 .slot 的诊断有几条」。曾经这个值只在 meta 里、没传进来，
+ * extra 一执行就 ReferenceError —— 2b 行是懒执行的，错误会在第一轮才炸出来。
  */
-function buildLedger(roundNo, bundle, diagnoseData) {
+function buildLedger(roundNo, bundle, diagnoseData, builtDiagnoses) {
     const diagText = JSON.stringify(diagnoseData || {});
     const user = bundle ? bundle.user : "";
     const system = bundle ? bundle.system : "";
@@ -568,7 +573,7 @@ for (const roundNo of rounds) {
     }
 
     const diagRec = recs.filter(x => x.kind === "diagnose" && x.round === roundNo).pop();
-    const ledger = buildLedger(roundNo, bundle, diagRec && diagRec.data);
+    const ledger = buildLedger(roundNo, bundle, diagRec && diagRec.data, meta.diagnoses);
     console.log("");
     printTable(ledger);
 
