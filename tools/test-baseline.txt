@@ -1,0 +1,33 @@
+# 审计过的已知 28 条失败白名单（23 条既有缺陷 + 5 条 T5-* 故意红）。
+# 来源：.findings/RULES-LANDING-2026-12-10.md CI 节 + .findings/REDTEAM-28-FAILS-2026-11-25.md §5；
+# 更新流程：只许修好一条删一行 / 确认新既有缺陷经审计（记入 .findings）后加一行；
+# 改测试标题 = 集合必变，删旧行、新行审计后加。名字是 TAP 转义形态（# = 字面 #）。
+# 基线捕获命令见 tools/test-baseline.mjs 头注。
+0. 夹具：B34 在句柄表里、是带子、且**不**在无诊断时的 12 条里
+A2. 正例：B34 出现时**追加**在 cap 之外 —— 走廊一条不少、表头不撒谎
+E. 回归：L4 目标走廊的正解三条仍然可见（保底不能把它们挤光）
+E2. 对照：若点名**不**能溢出 cap，B34 就必须看不见 —— 证明「追加」是有作用的
+P0 夹具前提：FAIL_M1 失败、OK_BELT 可撤销成功、OK_CUTTER 不可撤销成功
+P3 ★ `partial:true`：失败的跳过，可撤销的仍被提交
+P6 全部可撤销且全部成功时，partial 应为 false
+S3 ★ 预演判据必须看**损失规模**，不能看调用类型
+S4 ★ 预演必须也拦「白铺」：死带子净增 ≥20 格
+S7 ★ 纯删除造成的死带子增长 ⇒ hint 不许说「白铺了」
+S8a ★ 删颜料入口带：deliverableLoss 必须算得出来且为 0（不是 null）
+S8b ★ 删运形状的带子：损失必须被算出来（>0），不能是 null
+T15 dry_run 不做收尾观测（世界零写入，没有可比的东西）
+T3 ★ L5：DISCARDED_INTERMEDIATE，subject=cutter\#10902，discarded=----CuCu，one_rotation_from_goal=true
+T4 L4 冷启动的完整输出可复现（钉住 7 条与它们的码）
+T4 ★ 回归 1：第 2 轮的净效果**不许**是 inert（before 被提前覆盖的老 bug）
+T5 ★ 回归 2：规模变了就必须印出来，不许写成「无变化」
+T5-1 ★ 0/2 且有空槽 + 输出口有去处 ⇒ 进诊断（红队要求：先写、先看它红）
+T5-4 ★ T5 后 slot 必须点名「空格」那个槽，不是有带子的那个
+T5-5 ★ T5 后 feed_sources 必须按 slot 点名的那个槽算（feed_color 不许是 null）
+T5-7 ★ T5 后 hint 首句不许把 0/2 说成「只吃到一半的料」
+T5-8 ★ T5 与 T3 文案不相撞：T3 的分支条件是「被点名的那个槽上有带子」
+T6 ★ 回归 3：最后一步有收尾观测，累计段不漏它
+T7 ★ 负例：L4 的隧道 B85 只出 SHAPE_UNKNOWN{tunnel}，不出 GOAL_SHAPE_STRANDED
+T7 收尾观测的 net_effect 带 final:true（与轮内的可区分）
+X3 ★ 即使 outcome=halt（预算耗尽）也写记忆 —— 失败的 run 最有信息量
+X4 记忆里带 goal 分组、宏名、kind（不是空壳）
+X5 ★ 第二次 run 的 prompt 里出现 \#\# PRIOR ATTEMPTS

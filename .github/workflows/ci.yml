@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-baseline:
+    name: test-baseline (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: bridge selftest（19 项，假 mod，不需要游戏）
+        run: npm run selftest:bridge
+      - name: mcp selftest（97 项）
+        run: npm run selftest:mcp
+      - name: 单元测试 — 失败集合必须与基线全等
+        run: node tools/test-baseline.mjs
